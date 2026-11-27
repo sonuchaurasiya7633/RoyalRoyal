@@ -52,6 +52,17 @@ class RealtimeEventBus {
     };
     this.broadcast('BOOKING_STATUS_CHANGE', payload);
   }
+
+  emitCMSUpdate(key: string, data?: any, action: string = 'CMS_CONTENT_UPDATED') {
+    const payload = {
+      type: 'CMS_CONTENT_UPDATED',
+      key,
+      data,
+      action,
+      timestamp: new Date().toISOString(),
+    };
+    this.broadcast('CMS_CONTENT_UPDATED', payload);
+  }
 }
 
 // Global singleton instance

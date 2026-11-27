@@ -3,6 +3,7 @@ import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { CMSProvider } from "@/context/CMSContext";
+import { ToastProvider } from "@/context/ToastContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
@@ -73,12 +74,14 @@ export default function RootLayout({
         <ThemeProvider>
           <AppProvider>
             <CMSProvider>
-              <Navbar />
-              <main className="flex-grow">
-                {children}
-              </main>
-              <Footer />
-              <WhatsAppButton />
+              <ToastProvider>
+                <Navbar />
+                <main className="flex-grow">
+                  {children}
+                </main>
+                <Footer />
+                <WhatsAppButton />
+              </ToastProvider>
             </CMSProvider>
           </AppProvider>
         </ThemeProvider>

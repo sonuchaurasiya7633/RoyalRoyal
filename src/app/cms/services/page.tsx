@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useCMS } from '@/context/CMSContext';
+import { useToast } from '@/context/ToastContext';
 import { 
   Scissors, Plus, Edit2, Trash2, Search, CheckCircle, 
   Sparkles, DollarSign, Clock, Layers, Filter
@@ -10,6 +11,7 @@ import { CMSService, CMSStatus } from '@/types/cms';
 
 export default function CMSServicesPage() {
   const { cmsServices, addCMSService, updateCMSService, deleteCMSService } = useCMS();
+  const toast = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -77,7 +79,10 @@ export default function CMSServicesPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name) return;
+    if (!formData.name.trim()) {
+      toast.validation('Please check your inputs.', 'Complete all required fields before saving.');
+      return;
+    }
 
     if (editingId) {
       updateCMSService(editingId, {
@@ -91,6 +96,7 @@ export default function CMSServicesPage() {
         status: formData.status,
         tags: formData.tags
       });
+      toast.success('Changes saved successfully!', `Service "${formData.name}" has been securely saved to the database.`);
     } else {
       addCMSService({
         name: formData.name,
@@ -104,6 +110,7 @@ export default function CMSServicesPage() {
         tags: formData.tags,
         sortOrder: cmsServices.length + 1
       });
+      toast.publish('Published successfully!', `New service "${formData.name}" is now available on the public website.`);
     }
     setIsModalOpen(false);
   };
@@ -228,6 +235,7 @@ export default function CMSServicesPage() {
                 onClick={() => {
                   if (confirm(`Are you sure you want to delete "${service.name}"?`)) {
                     deleteCMSService(service.id);
+                    toast.delete('Deleted successfully!', `The service "${service.name}" has been removed.`);
                   }
                 }}
                 className="px-3 py-1.5 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 rounded-lg text-xs font-medium flex items-center gap-1 transition-colors"

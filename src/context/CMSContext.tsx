@@ -3,7 +3,7 @@
 // ==============================================================================
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {
   CMSSite, CMSHero, CMSService, CMSGalleryItem, CMSTestimonial,
   CMSBlog, CMSFAQ, CMSStaffProfile, CMSPackage, CMSOffer, CMSMediaItem,
@@ -100,6 +100,11 @@ interface CMSContextType {
   payouts: FreelancerPayout[];
   requestPayout: (freelancerId: string, amount: number, bankDetails: string) => void;
   updatePayoutStatus: (id: string, status: FreelancerPayout['status']) => void;
+
+  // Real-Time Synchronization Status
+  syncStatus: 'CONNECTED' | 'SYNCING' | 'RECONNECTING' | 'DISCONNECTED';
+  lastSyncedAt: Date | null;
+  saveToDB: (key: string, data: any) => Promise<boolean>;
 }
 
 const CMSContext = createContext<CMSContextType | undefined>(undefined);
@@ -134,6 +139,69 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
   const [freelancerProfiles, setFreelancerProfiles] = useState<FreelancerProfile[]>([]);
   const [availabilities, setAvailabilities] = useState<FreelancerAvailability[]>([]);
   const [payouts, setPayouts] = useState<FreelancerPayout[]>([]);
+  const [syncStatus, setSyncStatus] = useState<'CONNECTED' | 'SYNCING' | 'RECONNECTING' | 'DISCONNECTED'>('SYNCING');
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+
+  // Helper to dynamically apply and hydrate data from MongoDB / Real-time events
+  const applyCMSData = useCallback((key: string, data: any) => {
+    if (!data) return;
+    if (key === 'rr_cms_site') {
+      setSite(data);
+      saveToStorage('rr_cms_site', data);
+    } else if (key === 'rr_cms_settings') {
+      setSite(prev => {
+        const merged = {
+          ...prev,
+          siteName: data.salonName || data.siteName || prev.siteName,
+          salonName: data.salonName || prev.salonName,
+          tagline: data.tagline || prev.tagline,
+          phone: data.phone || prev.phone,
+          email: data.email || prev.email,
+          address: data.address || prev.address,
+          workingHours: data.openingHours || data.workingHours || prev.workingHours,
+          openingHours: data.openingHours || prev.openingHours,
+          taxRate: data.taxRate ?? prev.taxRate,
+          bookingDepositPercent: data.bookingDepositPercent ?? prev.bookingDepositPercent,
+          enableOnlinePayments: data.enableOnlinePayments ?? prev.enableOnlinePayments,
+          metaTitle: data.metaTitle || prev.metaTitle,
+          metaDescription: data.metaDescription || prev.metaDescription,
+        };
+        saveToStorage('rr_cms_site', merged);
+        return merged;
+      });
+    } else if (key === 'rr_cms_heroes') {
+      setHeroes(data);
+      saveToStorage('rr_cms_heroes', data);
+    } else if (key === 'rr_cms_services') {
+      setCmsServices(data);
+      saveToStorage('rr_cms_services', data);
+    } else if (key === 'rr_cms_gallery') {
+      setGallery(data);
+      saveToStorage('rr_cms_gallery', data);
+    } else if (key === 'rr_cms_testimonials') {
+      setTestimonials(data);
+      saveToStorage('rr_cms_testimonials', data);
+    } else if (key === 'rr_cms_blogs') {
+      setBlogs(data);
+      saveToStorage('rr_cms_blogs', data);
+    } else if (key === 'rr_cms_faqs') {
+      setFaqs(data);
+      saveToStorage('rr_cms_faqs', data);
+    } else if (key === 'rr_cms_staff') {
+      setStaffProfiles(data);
+      saveToStorage('rr_cms_staff', data);
+    } else if (key === 'rr_cms_packages') {
+      setPackages(data);
+      saveToStorage('rr_cms_packages', data);
+    } else if (key === 'rr_cms_offers') {
+      setOffers(data);
+      saveToStorage('rr_cms_offers', data);
+    } else if (key === 'rr_cms_media') {
+      setMedia(data);
+      saveToStorage('rr_cms_media', data);
+    }
+    setLastSyncedAt(new Date());
+  }, []);
 
   useEffect(() => {
     // 1. Initial instant load from storage
@@ -174,50 +242,95 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
     setAvailabilities(loadFromStorage('rr_freelancer_avail', []));
     setPayouts(loadFromStorage('rr_freelancer_payouts', []));
 
-    // 2. Hydrate from MongoDB database for live realtime persistence
-    fetch('/api/cms/content')
-      .then(res => res.json())
-      .then(resData => {
-        if (resData.success && resData.all) {
-          const all = resData.all;
-          if (all['rr_cms_site']) { setSite(all['rr_cms_site']); saveToStorage('rr_cms_site', all['rr_cms_site']); }
-          if (all['rr_cms_settings']) {
-            const s = all['rr_cms_settings'];
-            setSite(prev => {
-              const merged = {
-                ...prev,
-                siteName: s.salonName || s.siteName || prev.siteName,
-                salonName: s.salonName || prev.salonName,
-                tagline: s.tagline || prev.tagline,
-                phone: s.phone || prev.phone,
-                email: s.email || prev.email,
-                address: s.address || prev.address,
-                workingHours: s.openingHours || s.workingHours || prev.workingHours,
-                openingHours: s.openingHours || prev.openingHours,
-                taxRate: s.taxRate ?? prev.taxRate,
-                bookingDepositPercent: s.bookingDepositPercent ?? prev.bookingDepositPercent,
-                enableOnlinePayments: s.enableOnlinePayments ?? prev.enableOnlinePayments,
-                metaTitle: s.metaTitle || prev.metaTitle,
-                metaDescription: s.metaDescription || prev.metaDescription,
-              };
-              saveToStorage('rr_cms_site', merged);
-              return merged;
-            });
+    // 2. Fetch full current snapshot from MongoDB database
+    const hydrateFromDB = () => {
+      fetch('/api/cms/content')
+        .then(res => res.json())
+        .then(resData => {
+          if (resData.success && resData.all) {
+            Object.entries(resData.all).forEach(([k, v]) => applyCMSData(k, v));
+            setSyncStatus('CONNECTED');
+            setLastSyncedAt(new Date());
           }
-          if (all['rr_cms_heroes']) { setHeroes(all['rr_cms_heroes']); saveToStorage('rr_cms_heroes', all['rr_cms_heroes']); }
-          if (all['rr_cms_services']) { setCmsServices(all['rr_cms_services']); saveToStorage('rr_cms_services', all['rr_cms_services']); }
-          if (all['rr_cms_gallery']) { setGallery(all['rr_cms_gallery']); saveToStorage('rr_cms_gallery', all['rr_cms_gallery']); }
-          if (all['rr_cms_testimonials']) { setTestimonials(all['rr_cms_testimonials']); saveToStorage('rr_cms_testimonials', all['rr_cms_testimonials']); }
-          if (all['rr_cms_blogs']) { setBlogs(all['rr_cms_blogs']); saveToStorage('rr_cms_blogs', all['rr_cms_blogs']); }
-          if (all['rr_cms_faqs']) { setFaqs(all['rr_cms_faqs']); saveToStorage('rr_cms_faqs', all['rr_cms_faqs']); }
-          if (all['rr_cms_staff']) { setStaffProfiles(all['rr_cms_staff']); saveToStorage('rr_cms_staff', all['rr_cms_staff']); }
-          if (all['rr_cms_packages']) { setPackages(all['rr_cms_packages']); saveToStorage('rr_cms_packages', all['rr_cms_packages']); }
-          if (all['rr_cms_offers']) { setOffers(all['rr_cms_offers']); saveToStorage('rr_cms_offers', all['rr_cms_offers']); }
-          if (all['rr_cms_media']) { setMedia(all['rr_cms_media']); saveToStorage('rr_cms_media', all['rr_cms_media']); }
-        }
-      })
-      .catch(() => {});
-  }, []);
+        })
+        .catch(() => {});
+    };
+
+    hydrateFromDB();
+
+    // 3. Real-Time Server-Sent Events (SSE) stream listener
+    let eventSource: EventSource | null = null;
+    let reconnectTimeout: any = null;
+
+    const connectSSE = () => {
+      if (typeof window === 'undefined') return;
+      try {
+        eventSource = new EventSource('/api/realtime/events');
+        eventSource.onopen = () => {
+          setSyncStatus('CONNECTED');
+          setLastSyncedAt(new Date());
+        };
+        eventSource.onmessage = (event) => {
+          try {
+            if (!event.data || event.data.startsWith(':')) return;
+            const payload = JSON.parse(event.data);
+            if (payload.type === 'CMS_CONTENT_UPDATED' || payload.status === 'CMS_CONTENT_UPDATED') {
+              if (payload.key && payload.data) {
+                applyCMSData(payload.key, payload.data);
+              } else {
+                hydrateFromDB();
+              }
+            }
+          } catch (e) {}
+        };
+        eventSource.onerror = () => {
+          setSyncStatus('RECONNECTING');
+          if (eventSource) {
+            eventSource.close();
+            eventSource = null;
+          }
+          clearTimeout(reconnectTimeout);
+          reconnectTimeout = setTimeout(connectSSE, 4000);
+        };
+      } catch (e) {
+        setSyncStatus('RECONNECTING');
+      }
+    };
+
+    connectSSE();
+
+    // 4. Fallback Polling (every 10s) to guarantee zero desynchronization
+    const pollInterval = setInterval(hydrateFromDB, 10000);
+
+    return () => {
+      if (eventSource) eventSource.close();
+      clearTimeout(reconnectTimeout);
+      clearInterval(pollInterval);
+    };
+  }, [applyCMSData]);
+
+  // Async direct database persistence with write acknowledgement
+  const saveToDB = async (key: string, data: any): Promise<boolean> => {
+    try {
+      saveToStorage(key, data);
+      applyCMSData(key, data);
+      const res = await fetch('/api/cms/content', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key, data, value: data, updatedBy: 'CMS_ADMIN' })
+      });
+      const resJson = await res.json();
+      if (resJson.success) {
+        setLastSyncedAt(new Date());
+        setSyncStatus('CONNECTED');
+        return true;
+      }
+      return false;
+    } catch (err) {
+      console.error('Failed to save to MongoDB:', err);
+      return false;
+    }
+  };
 
   // Helper: update + persist to localStorage + MongoDB in realtime
   function update<T>(setter: React.Dispatch<React.SetStateAction<T>>, key: string, value: T) {
@@ -566,6 +679,8 @@ export function CMSProvider({ children }: { children: React.ReactNode }) {
       freelancerProfiles, updateFreelancerProfile,
       availabilities, setAvailability,
       payouts, requestPayout, updatePayoutStatus,
+      syncStatus, lastSyncedAt,
+      saveToDB,
     }}>
       {children}
     </CMSContext.Provider>

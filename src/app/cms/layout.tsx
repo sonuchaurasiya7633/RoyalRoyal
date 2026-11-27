@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from '@/context/ThemeContext';
+import { useCMS } from '@/context/CMSContext';
 import {
   LayoutDashboard, Calendar, Scissors, Users, DollarSign, RefreshCw,
   Image as ImageIcon, Tag, Star, BookOpen, HelpCircle, MessageSquare,
@@ -18,6 +19,7 @@ export default function CMSLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
+  const { syncStatus, lastSyncedAt } = useCMS();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [adminUser, setAdminUser] = useState<any>(null);
@@ -201,10 +203,24 @@ export default function CMSLayout({ children }: { children: React.ReactNode }) {
         {/* Desktop Topbar */}
         <header className="hidden md:flex h-16 border-b border-[#162022] light:border-slate-200 bg-[#0A0D0E]/80 light:bg-white/90 backdrop-blur-md px-8 items-center justify-between sticky top-0 z-30">
           <div className="flex items-center gap-3">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span className="text-xs font-semibold text-emerald-400 light:text-emerald-700 flex items-center gap-1.5">
-              <Radio className="w-3.5 h-3.5" /> Live Realtime & MongoDB Connected
+            <span className={`w-2 h-2 rounded-full ${
+              syncStatus === 'CONNECTED' ? 'bg-emerald-500 animate-pulse' : syncStatus === 'RECONNECTING' ? 'bg-amber-500 animate-ping' : 'bg-sky-500 animate-pulse'
+            }`}></span>
+            <span className={`text-xs font-semibold flex items-center gap-1.5 ${
+              syncStatus === 'CONNECTED' ? 'text-emerald-400 light:text-emerald-700' : syncStatus === 'RECONNECTING' ? 'text-amber-400' : 'text-sky-400'
+            }`}>
+              <Radio className="w-3.5 h-3.5" />
+              {syncStatus === 'CONNECTED'
+                ? 'Live Realtime & MongoDB Connected'
+                : syncStatus === 'RECONNECTING'
+                ? 'Reconnecting Realtime Sync...'
+                : 'Synchronizing Database Content...'}
             </span>
+            {lastSyncedAt && (
+              <span className="text-[10px] text-gray-400 light:text-slate-500 font-mono">
+                • {lastSyncedAt.toLocaleTimeString()}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-4">

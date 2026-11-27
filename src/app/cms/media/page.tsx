@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useToast } from '@/context/ToastContext';
 import { 
   Image as ImageIcon, UploadCloud, Trash2, Copy, Check, 
   ExternalLink, Search, Sparkles
@@ -16,6 +17,7 @@ interface MediaAsset {
 }
 
 export default function CMSMediaPage() {
+  const toast = useToast();
   const [mediaList, setMediaList] = useState<MediaAsset[]>([
     {
       id: 'med_01',
@@ -96,6 +98,7 @@ export default function CMSMediaPage() {
   const handleCopy = (url: string, id: string) => {
     navigator.clipboard.writeText(url);
     setCopiedId(id);
+    toast.success('URL copied to clipboard!', 'Asset address is ready to be used.');
     setTimeout(() => setCopiedId(null), 2000);
   };
 
@@ -103,7 +106,13 @@ export default function CMSMediaPage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (file.size > 8 * 1024 * 1024) {
+      toast.validation('Please check your inputs.', 'File exceeds 8MB maximum size limit.');
+      return;
+    }
+
     setIsUploading(true);
+    const toastId = toast.loading('Uploading media...', 'Processing and saving media file.');
     const reader = new FileReader();
     reader.onloadend = () => {
       const base64Url = reader.result as string;
@@ -118,6 +127,11 @@ export default function CMSMediaPage() {
       const updated = [newAsset, ...mediaList];
       persistMedia(updated);
       setIsUploading(false);
+      toast.upload(
+        'Image uploaded successfully!',
+        'Your image has been saved and linked to the selected section.',
+        toastId
+      );
     };
     reader.readAsDataURL(file);
   };
@@ -126,6 +140,7 @@ export default function CMSMediaPage() {
     if (confirm('Delete this media asset from MongoDB?')) {
       const updated = mediaList.filter(m => m.id !== id);
       persistMedia(updated);
+      toast.delete('Deleted successfully!', 'The selected content has been removed.');
     }
   };
 

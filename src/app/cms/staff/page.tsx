@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useCMS } from '@/context/CMSContext';
+import { useToast } from '@/context/ToastContext';
 import { 
   Users, UserPlus, Scissors, Clock, Star, Phone, 
   Mail, Edit2, Trash2, CheckCircle2, DollarSign, Calendar,
@@ -30,8 +31,10 @@ export default function CMSStaffPage() {
     freelancerApplications, 
     updateFreelancerProfile, 
     updateApplicationStatus, 
-    setCommissionRate 
+    setCommissionRate,
+    saveToDB
   } = useCMS();
+  const toast = useToast();
 
   const [activeTab, setActiveTab] = useState<'STAFF' | 'FREELANCERS'>('STAFF');
 
@@ -100,22 +103,14 @@ export default function CMSStaffPage() {
       .catch(() => {});
   }, []);
 
-  const persistStaff = (updated: StaffMember[]) => {
+  const persistStaff = async (updated: StaffMember[]) => {
     setStaffList(updated);
     try {
       localStorage.setItem('rr_cms_staff_members', JSON.stringify(updated));
     } catch (e) {}
 
-    fetch('/api/cms/content', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        key: 'rr_cms_staff_members',
-        data: updated,
-        value: updated,
-        updatedBy: 'CMS_ADMIN'
-      })
-    }).catch(() => {});
+    const success = await saveToDB('rr_cms_staff_members', updated);
+    return success;
   };
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -173,14 +168,20 @@ export default function CMSStaffPage() {
       const reader = new FileReader();
       reader.onloadend = () => {
         setFormData(prev => ({ ...prev, avatar: reader.result as string }));
+        toast.upload('Image uploaded successfully!', 'Staff profile image has been linked.');
       };
       reader.readAsDataURL(file);
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name) return;
+    if (!formData.name.trim()) {
+      toast.validation('Please check your inputs.', 'Complete all required fields before saving.');
+      return;
+    }
+
+    const toastId = toast.loading('Saving changes...', 'Your changes are being processed.');
 
     let updated: StaffMember[];
     if (editingId) {
@@ -193,14 +194,25 @@ export default function CMSStaffPage() {
       };
       updated = [created, ...staffList];
     }
-    persistStaff(updated);
+    const success = await persistStaff(updated);
+    if (success) {
+      toast.success(
+        'Changes saved successfully!',
+        `Staff profile for "${formData.name}" has been securely saved to the database.`,
+        toastId
+      );
+    } else {
+      toast.error('Unable to save changes.', 'Something went wrong. Please try again.', toastId);
+    }
     setIsModalOpen(false);
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm('Are you sure you want to remove this staff member?')) {
+  const handleDelete = async (id: string) => {
+    const member = staffList.find(s => s.id === id);
+    if (confirm(`Are you sure you want to remove "${member?.name || 'this staff member'}"?`)) {
       const updated = staffList.filter(s => s.id !== id);
-      persistStaff(updated);
+      await persistStaff(updated);
+      toast.delete('Deleted successfully!', 'The selected staff member has been removed.');
     }
   };
 

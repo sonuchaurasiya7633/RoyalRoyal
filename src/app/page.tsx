@@ -19,7 +19,7 @@ import {
 
 export default function HomePage() {
   const { salons, createAppointment, currentUser, loginWithGoogleFirebase, loginCustomer } = useApp();
-  const { site, heroes, cmsServices, testimonials: cmsTestimonials, faqs: cmsFaqs, freelancerProfiles } = useCMS();
+  const { site, heroes, cmsServices, gallery, testimonials: cmsTestimonials, faqs: cmsFaqs, freelancerProfiles } = useCMS();
   const activeHero = heroes.find(h => h.status === 'published') || heroes[0];
   const primarySalon = salons[0];
 
@@ -237,7 +237,7 @@ export default function HomePage() {
       }))
     : testimonials;
 
-  const activeFaqs = cmsFaqs.filter(f => f.status === 'published');
+    const activeFaqs = cmsFaqs.filter(f => f.status === 'published');
   const displayFaqs = activeFaqs.length > 0
     ? activeFaqs.map(f => ({
         question: f.question,
@@ -245,8 +245,38 @@ export default function HomePage() {
       }))
     : faqItems;
 
+  // Dynamic Published Services from MongoDB / CMS
+  const publishedCmsServices = cmsServices.filter(s => s.status === 'published');
+  const activeServices = publishedCmsServices.length > 0
+    ? publishedCmsServices.map(s => ({
+        id: s.id,
+        title: s.name,
+        category: (s.categoryName || s.categoryId || 'HAIRCUT').toUpperCase(),
+        tag: s.isPopular ? 'Most Popular' : s.isTrending ? 'Trending' : undefined,
+        price: s.price,
+        durationMinutes: s.durationMinutes,
+        desc: s.description,
+        image: s.imageUrl || 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=900&q=80',
+      }))
+    : modernServices;
+
+  // Dynamic Published Gallery / Lookbook from MongoDB / CMS
+  const publishedGallery = gallery.filter(g => g.status === 'published');
+  const activeLookbook = publishedGallery.length > 0
+    ? publishedGallery.map(g => ({
+        title: g.title,
+        category: g.category || 'Curated Signature',
+        faceShape: g.faceShape || 'Universal Fit',
+        maintenance: g.maintenance || 'Every 2 to 3 Weeks',
+        stylingTip: g.stylingTip || 'Precision shear architecture.',
+        image: g.imageUrl || 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?auto=format&fit=crop&w=900&q=80',
+        price: g.price || 750,
+        serviceTitle: g.serviceTitle || g.title,
+      }))
+    : lookbookStyles;
+
   // Ritual Builder calculation
-  const selectedRitualServices = modernServices.filter(s => selectedRitualIds.includes(s.id));
+  const selectedRitualServices = activeServices.filter(s => selectedRitualIds.includes(s.id));
   const totalRitualPrice = selectedRitualServices.reduce((acc, s) => acc + s.price, 0);
   const totalRitualMinutes = selectedRitualServices.reduce((acc, s) => acc + s.durationMinutes, 0);
 
@@ -373,8 +403,8 @@ export default function HomePage() {
 
   // Filtered Services for Gallery/Menu
   const filteredServices = activeCategory === 'ALL'
-    ? modernServices
-    : modernServices.filter(s => s.category.toLowerCase().includes(activeCategory.toLowerCase()));
+    ? activeServices
+    : activeServices.filter(s => s.category.toLowerCase().includes(activeCategory.toLowerCase()));
 
   return (
     <div className="relative">
@@ -757,7 +787,7 @@ export default function HomePage() {
 
         {/* Lookbook Tabs */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-4xl mx-auto">
-          {lookbookStyles.map((item, idx) => (
+          {activeLookbook.map((item, idx) => (
             <button
               key={item.title}
               onClick={() => setActiveLookIndex(idx)}
@@ -775,7 +805,7 @@ export default function HomePage() {
 
         {/* Lookbook Interactive Showcase Card */}
         {(() => {
-          const currentLook = lookbookStyles[activeLookIndex];
+          const currentLook = activeLookbook[activeLookIndex] || activeLookbook[0];
           return (
             <div className="biz-glass-panel rounded-3xl overflow-hidden border border-[#C2185B]/35 shadow-2xl grid grid-cols-1 lg:grid-cols-2">
               <div className="relative h-80 lg:h-auto min-h-[380px] overflow-hidden">
@@ -1020,12 +1050,12 @@ export default function HomePage() {
                   value={selectedService}
                   onChange={(e) => {
                     setSelectedService(e.target.value);
-                    const found = modernServices.find(s => s.title === e.target.value);
+                    const found = activeServices.find(s => s.title === e.target.value);
                     if (found) setServicePrice(found.price);
                   }}
                   className="w-full px-4 py-3 bg-[#180B1B] light:bg-white border border-[#2C0F27] light:border-pink-200 rounded-2xl text-white light:text-slate-900 focus:outline-none focus:border-[#C2185B] text-xs transition-all shadow-sm"
                 >
-                  {modernServices.map(s => (
+                  {activeServices.map(s => (
                     <option key={s.id} value={s.title}>{s.title} — {formatCurrencyINR(s.price)}</option>
                   ))}
                 </select>

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { connectDB } from '@/lib/mongodb';
 import { CMSContentModel } from '@/models';
 import { realtimeBus } from '@/lib/realtime';
@@ -68,9 +69,13 @@ export async function POST(req: NextRequest) {
         { upsert: true, new: true, timestamps: true }
       );
 
-      // Broadcast real-time update
+      // Broadcast real-time update to all active public & admin clients
       try {
-        realtimeBus.emitBookingUpdate(`cms_${key}`, 'CMS_CONTENT_UPDATED', { key, updatedAt: now });
+        realtimeBus.emitCMSUpdate(key, payload, 'CMS_CONTENT_UPDATED');
+        revalidatePath('/', 'layout');
+        revalidatePath('/services');
+        revalidatePath('/about');
+        revalidatePath('/freelancers');
       } catch (e) {}
 
       return NextResponse.json({ 

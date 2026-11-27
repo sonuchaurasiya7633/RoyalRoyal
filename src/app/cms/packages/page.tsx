@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useCMS } from '@/context/CMSContext';
+import { useToast } from '@/context/ToastContext';
 import { 
   Boxes, Plus, Sparkles, Check, Trash2, Edit2, 
   DollarSign, Clock, ShieldCheck
@@ -11,6 +12,7 @@ import { CMSPackage } from '@/types/cms';
 
 export default function CMSPackagesPage() {
   const { packages, addPackage, updatePackage, deletePackage } = useCMS();
+  const toast = useToast();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newPkg, setNewPkg] = useState({
@@ -25,7 +27,10 @@ export default function CMSPackagesPage() {
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPkg.name) return;
+    if (!newPkg.name.trim()) {
+      toast.validation('Please check your inputs.', 'Please enter the package name.');
+      return;
+    }
 
     addPackage({
       name: newPkg.name,
@@ -50,17 +55,23 @@ export default function CMSPackagesPage() {
       description: '',
       badge: 'Trending Combo'
     });
+    toast.publish('Published successfully!', 'New package is now available on the public website.');
   };
 
   const handleToggle = (pkg: CMSPackage) => {
-    updatePackage(pkg.id, {
-      status: pkg.status === 'published' ? 'draft' : 'published'
-    });
+    const nextStatus = pkg.status === 'published' ? 'draft' : 'published';
+    updatePackage(pkg.id, { status: nextStatus });
+    if (nextStatus === 'published') {
+      toast.publish('Published successfully!', `"${pkg.name}" is now live on the public website.`);
+    } else {
+      toast.success('Draft saved successfully', `"${pkg.name}" set to draft (hidden from website).`);
+    }
   };
 
   const handleDelete = (id: string) => {
     if (confirm('Delete this package permanently from MongoDB?')) {
       deletePackage(id);
+      toast.delete('Deleted successfully!', 'The selected package has been removed.');
     }
   };
 

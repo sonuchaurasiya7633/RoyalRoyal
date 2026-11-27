@@ -55,6 +55,7 @@ export interface CMSService {
   id: string;
   name: string;
   categoryId: string;
+  categoryName?: string;
   description: string;
   shortDescription: string;
   price: number;
@@ -64,6 +65,8 @@ export interface CMSService {
   tags: string[];
   status: CMSStatus;
   sortOrder: number;
+  isPopular?: boolean;
+  isTrending?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -80,6 +83,11 @@ export interface CMSGalleryItem {
   tags: string[];
   status: CMSStatus;
   sortOrder: number;
+  faceShape?: string;
+  maintenance?: string;
+  stylingTip?: string;
+  price?: number;
+  serviceTitle?: string;
   createdAt: string;
   updatedAt?: string;
 }

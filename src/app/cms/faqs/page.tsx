@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useCMS } from '@/context/CMSContext';
+import { useToast } from '@/context/ToastContext';
 import { 
   HelpCircle, Plus, Trash2, Edit2, Search, CheckCircle, 
   ChevronDown, ChevronUp, Sparkles
@@ -10,6 +11,7 @@ import { CMSFAQ } from '@/types/cms';
 
 export default function CMSFAQsPage() {
   const { faqs, addFAQ, updateFAQ, deleteFAQ } = useCMS();
+  const toast = useToast();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newFaq, setNewFaq] = useState({
@@ -21,12 +23,16 @@ export default function CMSFAQsPage() {
   const handleDelete = (id: string) => {
     if (confirm('Delete FAQ permanently from MongoDB?')) {
       deleteFAQ(id);
+      toast.delete('Deleted successfully!', 'The selected FAQ has been removed.');
     }
   };
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newFaq.question || !newFaq.answer) return;
+    if (!newFaq.question.trim() || !newFaq.answer.trim()) {
+      toast.validation('Please check your inputs.', 'Please complete both the question and answer fields.');
+      return;
+    }
 
     addFAQ({
       question: newFaq.question,
@@ -38,6 +44,7 @@ export default function CMSFAQsPage() {
 
     setIsModalOpen(false);
     setNewFaq({ question: '', answer: '', category: 'General' });
+    toast.publish('Published successfully!', 'New FAQ is now available on the public website.');
   };
 
   return (

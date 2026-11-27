@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useToast } from '@/context/ToastContext';
 import { 
   Tag, Plus, Trash2, CheckCircle, Percent, Calendar, 
   Search, AlertCircle, RefreshCw
@@ -55,6 +56,7 @@ const DEFAULT_COUPONS: CouponItem[] = [
 ];
 
 export default function CMSCouponsPage() {
+  const toast = useToast();
   const [coupons, setCoupons] = useState<CouponItem[]>(DEFAULT_COUPONS);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newCoupon, setNewCoupon] = useState({
@@ -107,18 +109,23 @@ export default function CMSCouponsPage() {
   const handleToggle = (id: string) => {
     const updated = coupons.map(c => c.id === id ? { ...c, isActive: !c.isActive } : c);
     persistCoupons(updated);
+    toast.success('Changes saved successfully!', 'Coupon status updated in MongoDB.');
   };
 
   const handleDelete = (id: string) => {
     if (confirm('Delete this coupon from MongoDB?')) {
       const updated = coupons.filter(c => c.id !== id);
       persistCoupons(updated);
+      toast.delete('Deleted successfully!', 'The selected coupon has been removed.');
     }
   };
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCoupon.code) return;
+    if (!newCoupon.code.trim()) {
+      toast.validation('Please check your inputs.', 'Please enter a coupon promo code.');
+      return;
+    }
 
     const created: CouponItem = {
       id: `cpn_${Date.now().toString().slice(-4)}`,
@@ -135,6 +142,7 @@ export default function CMSCouponsPage() {
     const updated = [created, ...coupons];
     persistCoupons(updated);
     setIsModalOpen(false);
+    toast.publish('Published successfully!', `Coupon code "${created.code}" is now active.`);
     setNewCoupon({
       code: '',
       discountType: 'PERCENT',

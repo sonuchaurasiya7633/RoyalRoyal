@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { useCMS } from '@/context/CMSContext';
+import { useToast } from '@/context/ToastContext';
+import CMSSaveButton, { SaveButtonState } from '@/components/ui/CMSSaveButton';
 import { 
   Globe, Layout, Sparkles, UploadCloud, Trash2, RefreshCw, 
   Save, CheckCircle2, Eye, Plus, Edit2, Image as ImageIcon,
@@ -15,11 +17,15 @@ export default function CMSPagesManagement() {
     heroes, updateHero, 
     gallery, addGalleryItem, updateGalleryItem, deleteGalleryItem,
     cmsServices,
-    testimonials
+    testimonials,
+    saveToDB
   } = useCMS();
+  const toast = useToast();
 
   const [activeTab, setActiveTab] = useState<'HOME' | 'SERVICES' | 'PORTFOLIO' | 'ABOUT' | 'CONTACT'>('HOME');
-  const [saveToast, setSaveToast] = useState(false);
+  const [homeSaveState, setHomeSaveState] = useState<SaveButtonState>('idle');
+  const [aboutSaveState, setAboutSaveState] = useState<SaveButtonState>('idle');
+  const [contactSaveState, setContactSaveState] = useState<SaveButtonState>('idle');
 
   // Home Page Form State
   const activeHero = heroes[0] || {
@@ -85,38 +91,110 @@ export default function CMSPagesManagement() {
   const handleImageFile = (e: React.ChangeEvent<HTMLInputElement>, setter: (val: string) => void) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        toast.validation('File size exceeds limit', 'Please select an image smaller than 5MB.');
+        return;
+      }
       const reader = new FileReader();
       reader.onloadend = () => {
         setter(reader.result as string);
+        toast.upload('Image uploaded successfully!', 'Your image has been saved and linked to the selected section.');
       };
       reader.readAsDataURL(file);
     }
   };
 
-  const handleSaveHome = (e: React.FormEvent) => {
+  const handleSaveHome = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateHero(activeHero.id, {
-      headline: heroHeadline,
-      subheadline: heroSubheadline,
-      backgroundUrl: heroImage,
-      status: 'published',
-    });
-    updateSite({
-      announcementBarText: announcementText,
-      announcementBarEnabled: announcementEnabled,
-    });
-    triggerSuccess();
+    setHomeSaveState('saving');
+    const toastId = toast.loading('Saving changes...', 'Your changes are being processed.');
+
+    try {
+      const updatedHero = {
+        ...activeHero,
+        headline: heroHeadline,
+        subheadline: heroSubheadline,
+        backgroundUrl: heroImage,
+        status: 'published' as const,
+        updatedAt: new Date().toISOString()
+      };
+      const updatedHeroes = heroes.map(h => h.id === activeHero.id ? updatedHero : h);
+      const updatedSite = {
+        ...site,
+        announcementBarText: announcementText,
+        announcementBarEnabled: announcementEnabled,
+        updatedAt: new Date().toISOString()
+      };
+
+      updateHero(activeHero.id, updatedHero);
+      updateSite(updatedSite);
+
+      // Persist to MongoDB with acknowledgement
+      const [res1, res2] = await Promise.all([
+        saveToDB('rr_cms_heroes', updatedHeroes),
+        saveToDB('rr_cms_site', updatedSite)
+      ]);
+
+      if (res1 && res2) {
+        setHomeSaveState('saved');
+        toast.publish(
+          'Published successfully!',
+          'Your latest content is now available on the public website.',
+          toastId
+        );
+        setTimeout(() => setHomeSaveState('idle'), 3000);
+      } else {
+        setHomeSaveState('error');
+        toast.error('Unable to save changes.', 'Something went wrong. Please try again.', toastId);
+      }
+    } catch (err: any) {
+      setHomeSaveState('error');
+      if (!navigator.onLine) {
+        toast.network('Connection interrupted.', 'Please check your internet connection and try again.', toastId);
+      } else {
+        toast.error('Unable to save changes.', 'Something went wrong. Please try again.', toastId);
+      }
+    }
   };
 
-  const handleSaveContact = (e: React.FormEvent) => {
+  const handleSaveContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateSite({ phone, email, address, workingHours });
-    triggerSuccess();
+    setContactSaveState('saving');
+    const toastId = toast.loading('Saving changes...', 'Your changes are being processed.');
+
+    try {
+      const updatedSite = { ...site, phone, email, address, workingHours, updatedAt: new Date().toISOString() };
+      updateSite(updatedSite);
+      const success = await saveToDB('rr_cms_site', updatedSite);
+
+      if (success) {
+        setContactSaveState('saved');
+        toast.success(
+          'Changes saved successfully!',
+          'Your changes have been securely saved to the database.',
+          toastId
+        );
+        setTimeout(() => setContactSaveState('idle'), 3000);
+      } else {
+        setContactSaveState('error');
+        toast.error('Unable to save changes.', 'Something went wrong. Please try again.', toastId);
+      }
+    } catch (err: any) {
+      setContactSaveState('error');
+      if (!navigator.onLine) {
+        toast.network('Connection interrupted.', 'Please check your internet connection and try again.', toastId);
+      } else {
+        toast.error('Unable to save changes.', 'Something went wrong. Please try again.', toastId);
+      }
+    }
   };
 
   const handleAddLookbookItem = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!lookbookTitle) return;
+    if (!lookbookTitle) {
+      toast.validation('Please check your inputs.', 'Please provide a title for the lookbook item.');
+      return;
+    }
     addGalleryItem({
       title: lookbookTitle,
       type: 'portfolio',
@@ -129,12 +207,39 @@ export default function CMSPagesManagement() {
     });
     setIsAddLookbookOpen(false);
     setLookbookTitle('');
-    triggerSuccess();
+    toast.publish('Published successfully!', 'Lookbook item added to public portfolio.');
   };
 
-  const triggerSuccess = () => {
-    setSaveToast(true);
-    setTimeout(() => setSaveToast(false), 3000);
+  const handleDeleteLookbook = (id: string) => {
+    if (confirm('Delete this lookbook style?')) {
+      deleteGalleryItem(id);
+      toast.delete('Deleted successfully!', 'The selected content has been removed.');
+    }
+  };
+
+  const handleSaveAbout = async () => {
+    setAboutSaveState('saving');
+    const toastId = toast.loading('Saving changes...', 'Your changes are being processed.');
+    try {
+      const updatedSite = { ...site, aboutStory, updatedAt: new Date().toISOString() };
+      updateSite(updatedSite);
+      const success = await saveToDB('rr_cms_site', updatedSite);
+      if (success) {
+        setAboutSaveState('saved');
+        toast.success(
+          'Changes saved successfully!',
+          'About page story has been securely saved to the database.',
+          toastId
+        );
+        setTimeout(() => setAboutSaveState('idle'), 3000);
+      } else {
+        setAboutSaveState('error');
+        toast.error('Unable to save changes.', 'Something went wrong. Please try again.', toastId);
+      }
+    } catch {
+      setAboutSaveState('error');
+      toast.error('Unable to save changes.', 'Something went wrong. Please try again.', toastId);
+    }
   };
 
   return (
@@ -151,12 +256,10 @@ export default function CMSPagesManagement() {
           </p>
         </div>
 
-        {saveToast && (
-          <div className="px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-xs font-bold flex items-center gap-2 animate-pulse">
-            <CheckCircle2 className="w-4 h-4" />
-            <span>Saved to MongoDB in Realtime!</span>
-          </div>
-        )}
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          <span>Real-Time MongoDB Sync Active</span>
+        </div>
       </div>
 
       {/* Tabs Bar */}
@@ -279,13 +382,12 @@ export default function CMSPagesManagement() {
               </div>
             </div>
 
-            <button
-              type="submit"
-              className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#0066FF] to-[#00D2FF] text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg"
-            >
-              <Save className="w-4 h-4" />
-              <span>Save Home Page Changes</span>
-            </button>
+            <CMSSaveButton
+              state={homeSaveState}
+              idleText="Save Home Page Changes"
+              savingText="Saving Changes..."
+              savedText="Home Page Published!"
+            />
           </div>
         </form>
       )}
@@ -430,7 +532,7 @@ export default function CMSPagesManagement() {
                 <div className="relative h-44 overflow-hidden">
                   <img src={item.imageUrl} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                   <button
-                    onClick={() => deleteGalleryItem(item.id)}
+                    onClick={() => handleDeleteLookbook(item.id)}
                     className="absolute top-2 right-2 p-1.5 rounded-lg bg-rose-600 text-white shadow-md hover:bg-rose-700 transition-colors"
                     title="Delete Photo"
                   >
@@ -487,13 +589,13 @@ export default function CMSPagesManagement() {
               </div>
             </div>
 
-            <button
-              onClick={triggerSuccess}
-              className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#0066FF] to-[#00D2FF] text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg"
-            >
-              <Save className="w-4 h-4" />
-              <span>Update About Content</span>
-            </button>
+            <CMSSaveButton
+              state={aboutSaveState}
+              onClick={handleSaveAbout}
+              idleText="Update About Content"
+              savingText="Saving Changes..."
+              savedText="About Story Saved!"
+            />
           </div>
         </div>
       )}
@@ -549,13 +651,12 @@ export default function CMSPagesManagement() {
               />
             </div>
 
-            <button
-              type="submit"
-              className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#0066FF] to-[#00D2FF] text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg"
-            >
-              <Save className="w-4 h-4" />
-              <span>Save Contact & Studios</span>
-            </button>
+            <CMSSaveButton
+              state={contactSaveState}
+              idleText="Save Contact & Studios"
+              savingText="Saving Changes..."
+              savedText="Contact Info Saved!"
+            />
           </div>
         </form>
       )}

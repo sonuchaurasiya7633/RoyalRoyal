@@ -4,15 +4,25 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
+import { useCMS } from '@/context/CMSContext';
 import { Phone, Mail, MapPin, Instagram, Facebook, Youtube, Clock, MessageCircle } from 'lucide-react';
 
 export default function Footer() {
   const pathname = usePathname();
+  const { site } = useCMS();
 
   // If inside an admin or dashboard route, user footer remains completely hidden
   if (pathname.startsWith('/shop-admin') || pathname.startsWith('/super-admin') || pathname.startsWith('/dashboard') || pathname.startsWith('/cms')) {
     return null;
   }
+
+  const salonTitle = site?.salonName || site?.siteName || 'ROHITROYAL';
+  const salonTagline = site?.tagline || 'Contemporary barber sanctuary engineered for gentlemen who demand bespoke precision, classic hot towel craft, and high-tech digital booking.';
+  const salonAddress = site?.address || 'Shop 104, Royal Crest Galleria, Link Road, Mumbai, Maharashtra 400053';
+  const salonPhone = site?.phone || '+91 98765 43210';
+  const salonEmail = site?.email || 'contact@rohitroyalsaloon.com';
+  const salonHours = site?.workingHours || site?.openingHours || 'Mon - Sun: 09:00 AM - 09:30 PM';
+  const whatsappNum = site?.whatsappNumber ? site.whatsappNumber.replace(/[^0-9]/g, '') : '919876543210';
 
   return (
     <footer id="contact" className="bg-[#09030A] light:bg-[#FAF2F6] border-t border-[#2C0F27] light:border-pink-200 text-[#F8FAFC]/70 light:text-slate-600 text-xs mt-36 scroll-mt-24 transition-colors">
@@ -26,7 +36,7 @@ export default function Footer() {
             <div className="flex items-center gap-3">
               <div className="relative w-12 h-12 flex items-center justify-center p-1 rounded-xl bg-[#180B1B] light:bg-white border border-[#2C0F27] light:border-pink-200 shadow-sm">
                 <Image
-                  src="/logo.png"
+                  src={site?.logoUrl || '/logo.png'}
                   alt="RohitRoyal Saloon Crest"
                   width={44}
                   height={44}
@@ -34,27 +44,42 @@ export default function Footer() {
                 />
               </div>
               <div className="flex flex-col">
-                <span className="font-serif font-black tracking-wider text-lg text-white light:text-slate-900">
-                  ROHITROYAL
+                <span className="font-serif font-black tracking-wider text-lg text-white light:text-slate-900 uppercase">
+                  {salonTitle}
                 </span>
                 <span className="text-[10px] tracking-[0.3em] text-[#E0F2FE] light:text-[#C2185B] font-bold uppercase">
-                  SALOON
+                  SALOON & SPA
                 </span>
               </div>
             </div>
             
             <p className="text-xs text-[#F8FAFC]/60 light:text-slate-600 leading-relaxed font-light">
-              Contemporary barber sanctuary engineered for gentlemen who demand bespoke precision, classic hot towel craft, and high-tech digital booking.
+              {salonTagline}
             </p>
 
             <div className="flex items-center gap-3 pt-2 text-[#E0F2FE] light:text-[#C2185B]">
-              <a href="#" className="w-9 h-9 rounded-full bg-[#180B1B] light:bg-slate-100 border border-[#2C0F27] light:border-slate-300 flex items-center justify-center hover:border-[#C2185B] hover:text-[#C2185B] transition-all">
+              <a
+                href={site?.instagramUrl || 'https://instagram.com'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-9 h-9 rounded-full bg-[#180B1B] light:bg-slate-100 border border-[#2C0F27] light:border-slate-300 flex items-center justify-center hover:border-[#C2185B] hover:text-[#C2185B] transition-all"
+              >
                 <Instagram className="w-4 h-4" />
               </a>
-              <a href="#" className="w-9 h-9 rounded-full bg-[#180B1B] light:bg-slate-100 border border-[#2C0F27] light:border-slate-300 flex items-center justify-center hover:border-[#C2185B] hover:text-[#C2185B] transition-all">
+              <a
+                href={site?.facebookUrl || 'https://facebook.com'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-9 h-9 rounded-full bg-[#180B1B] light:bg-slate-100 border border-[#2C0F27] light:border-slate-300 flex items-center justify-center hover:border-[#C2185B] hover:text-[#C2185B] transition-all"
+              >
                 <Facebook className="w-4 h-4" />
               </a>
-              <a href="#" className="w-9 h-9 rounded-full bg-[#180B1B] light:bg-slate-100 border border-[#2C0F27] light:border-slate-300 flex items-center justify-center hover:border-[#C2185B] hover:text-[#C2185B] transition-all">
+              <a
+                href={site?.youtubeUrl || 'https://youtube.com'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-9 h-9 rounded-full bg-[#180B1B] light:bg-slate-100 border border-[#2C0F27] light:border-slate-300 flex items-center justify-center hover:border-[#C2185B] hover:text-[#C2185B] transition-all"
+              >
                 <Youtube className="w-4 h-4" />
               </a>
             </div>
@@ -100,19 +125,11 @@ export default function Footer() {
             </h4>
             <ul className="space-y-2 font-light text-xs">
               <li className="flex justify-between border-b border-[#2C0F27] light:border-pink-200 pb-1.5">
-                <span>Monday – Friday</span>
-                <span className="text-[#E0F2FE] light:text-[#C2185B] font-semibold">09:00 AM – 09:30 PM</span>
+                <span>Working Schedule</span>
+                <span className="text-[#E0F2FE] light:text-[#C2185B] font-semibold">{salonHours}</span>
               </li>
-              <li className="flex justify-between border-b border-[#2C0F27] light:border-pink-200 pb-1.5">
-                <span>Saturday</span>
-                <span className="text-[#E0F2FE] light:text-[#C2185B] font-semibold">08:30 AM – 10:00 PM</span>
-              </li>
-              <li className="flex justify-between border-b border-[#2C0F27] light:border-pink-200 pb-1.5">
-                <span>Sunday</span>
-                <span className="text-[#E0F2FE] light:text-[#C2185B] font-semibold">09:00 AM – 09:00 PM</span>
-              </li>
-              <li className="pt-1 text-[11px] text-[#F8FAFC]/50 light:text-slate-500">
-                Private VIP suite bookings available upon prior request.
+              <li className="pt-2 text-[11px] text-[#F8FAFC]/50 light:text-slate-500 leading-relaxed">
+                Private VIP suite bookings available upon prior digital reservation.
               </li>
             </ul>
           </div>
@@ -125,19 +142,19 @@ export default function Footer() {
             <ul className="space-y-3 font-light text-gray-300 light:text-slate-600">
               <li className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-[#C2185B] shrink-0 mt-0.5" />
-                <span>RohitRoyal Tower, Inner Circle, Connaught Place, New Delhi - 110001</span>
+                <span>{salonAddress}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-[#C2185B] shrink-0" />
-                <span>+91 11 4567 8900 / +91 98765 43210</span>
+                <span>{salonPhone}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-[#C2185B] shrink-0" />
-                <span>concierge@rohitroyal.com</span>
+                <span>{salonEmail}</span>
               </li>
               <li className="pt-2">
                 <a
-                  href="https://wa.me/919876543210?text=Hello%20RohitRoyal%20Saloon!"
+                  href={`https://wa.me/${whatsappNum}?text=Hello%20${encodeURIComponent(salonTitle)}!`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#25D366]/20 border border-[#25D366]/50 text-[#25D366] font-semibold text-[11px] hover:bg-[#25D366] hover:text-black transition-all"
@@ -153,7 +170,7 @@ export default function Footer() {
 
         {/* Bottom Bar */}
         <div className="border-t border-[#2C0F27] light:border-pink-200 pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-[#F8FAFC]/50 light:text-slate-500 gap-4">
-          <p>© {new Date().getFullYear()} RohitRoyal Saloon. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {salonTitle}. All rights reserved.</p>
           <div className="flex gap-6">
             <Link href="/about" className="hover:text-[#E0F2FE] light:hover:text-[#C2185B] transition-colors">Privacy Policy</Link>
             <Link href="/about" className="hover:text-[#E0F2FE] light:hover:text-[#C2185B] transition-colors">Terms of Service</Link>

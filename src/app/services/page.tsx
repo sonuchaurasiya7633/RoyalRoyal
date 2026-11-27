@@ -3,15 +3,37 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/context/AppContext';
+import { useCMS } from '@/context/CMSContext';
+import { SalonService } from '@/types';
 import { formatCurrencyINR } from '@/lib/utils';
 import { Clock, Search, Filter, Sparkles, ChevronRight, Check } from 'lucide-react';
 
 export default function ServicesPage() {
   const { services, categories, salons } = useApp();
+  const { cmsServices } = useCMS();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  let filtered = services.filter(s => s.isActive);
+  // Dynamic published services from MongoDB Atlas
+  const publishedCmsServices = cmsServices.filter(s => s.status === 'published');
+  const baseServices: (SalonService & { categoryName?: string; isPopular?: boolean; imageUrl?: string })[] = publishedCmsServices.length > 0
+    ? publishedCmsServices.map(s => ({
+        id: s.id,
+        name: s.name,
+        description: s.description,
+        price: s.price,
+        durationMinutes: s.durationMinutes,
+        categoryId: s.categoryId,
+        categoryName: s.categoryName,
+        isActive: true,
+        salonId: 'salon-1',
+        isPopular: s.isPopular,
+        image: s.imageUrl || 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=900&q=80',
+        imageUrl: s.imageUrl || 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=900&q=80',
+      }))
+    : services.filter(s => s.isActive);
+
+  let filtered = baseServices;
 
   if (selectedCategory !== 'all') {
     filtered = filtered.filter(s => s.categoryId === selectedCategory);

@@ -2,13 +2,16 @@
 
 import React, { useState, useEffect } from 'react';
 import { useCMS } from '@/context/CMSContext';
+import { useToast } from '@/context/ToastContext';
+import CMSSaveButton, { SaveButtonState } from '@/components/ui/CMSSaveButton';
 import { 
-  Settings, Save, Globe, Shield, Phone, Mail, 
+  Settings, Globe, Shield, Phone, Mail, 
   MapPin, Clock, Sparkles, Check, RefreshCw, AlertCircle
 } from 'lucide-react';
 
 export default function CMSSettingsPage() {
-  const { site, updateSite } = useCMS();
+  const { site, updateSite, saveToDB } = useCMS();
+  const toast = useToast();
 
   const [salonSettings, setSalonSettings] = useState({
     salonName: 'RRB RohitRoyal Saloon',
@@ -24,8 +27,7 @@ export default function CMSSettingsPage() {
     metaDescription: 'Experience bespoke haircutting, beard sculpting, and luxury grooming at RohitRoyal Saloon. Book your seat online today.',
   });
 
-  const [saved, setSaved] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const [saveButtonState, setSaveButtonState] = useState<SaveButtonState>('idle');
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
 
   // Hydrate from localStorage or MongoDB / CMSContext on load
@@ -73,7 +75,8 @@ export default function CMSSettingsPage() {
 
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    setIsSaving(true);
+    setSaveButtonState('saving');
+    const toastId = toast.loading('Saving changes...', 'Your changes are being processed.');
 
     try {
       // 1. Update CMSContext (syncs site, announces to frontend navbar/footer)
@@ -96,31 +99,31 @@ export default function CMSSettingsPage() {
       // 2. Cache in localStorage
       localStorage.setItem('rr_cms_settings', JSON.stringify(salonSettings));
 
-      // 3. Persist explicitly to MongoDB Atlas cmscontents collection
-      const res = await fetch('/api/cms/content', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          key: 'rr_cms_settings',
-          data: salonSettings,
-          value: salonSettings,
-          updatedBy: 'CMS_ADMIN'
-        })
-      });
+      // 3. Persist explicitly to MongoDB Atlas cmscontents collection with acknowledgement
+      const success = await saveToDB('rr_cms_settings', salonSettings);
 
-      const json = await res.json();
-      if (json.success) {
-        setSaved(true);
-        setLastSavedTime(new Date().toLocaleTimeString());
-        setTimeout(() => setSaved(false), 3000);
+      if (success) {
+        setSaveButtonState('saved');
+        const now = new Date().toLocaleTimeString();
+        setLastSavedTime(now);
+        toast.success(
+          'Changes saved successfully!',
+          'Your changes have been securely saved to the database.',
+          toastId
+        );
+        setTimeout(() => setSaveButtonState('idle'), 3000);
+      } else {
+        setSaveButtonState('error');
+        toast.error('Unable to save changes.', 'Something went wrong. Please try again.', toastId);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to save settings to MongoDB:', err);
-      // Still show saved from localStorage
-      setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
-    } finally {
-      setIsSaving(false);
+      setSaveButtonState('error');
+      if (!navigator.onLine) {
+        toast.network('Connection interrupted.', 'Please check your internet connection and try again.', toastId);
+      } else {
+        toast.error('Unable to save changes.', 'Something went wrong. Please try again.', toastId);
+      }
     }
   };
 
@@ -143,20 +146,13 @@ export default function CMSSettingsPage() {
             {lastSavedTime && <span className="ml-2 text-xs text-amber-500">• Last synced at {lastSavedTime}</span>}
           </p>
         </div>
-        <button
+        <CMSSaveButton
+          state={saveButtonState}
           onClick={() => handleSave()}
-          disabled={isSaving}
-          className="px-6 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-black font-semibold rounded-xl text-sm transition-all shadow-md flex items-center gap-2 disabled:opacity-50"
-        >
-          {isSaving ? (
-            <RefreshCw className="w-4 h-4 animate-spin text-black" />
-          ) : saved ? (
-            <Check className="w-4 h-4 text-black" />
-          ) : (
-            <Save className="w-4 h-4 text-black" />
-          )}
-          {isSaving ? 'Saving to Database...' : saved ? 'Saved to MongoDB!' : 'Save Configuration'}
-        </button>
+          idleText="Save Configuration"
+          savingText="Saving to Database..."
+          savedText="Saved to MongoDB!"
+        />
       </div>
 
       <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useCMS } from '@/context/CMSContext';
+import { useToast } from '@/context/ToastContext';
 import { 
   BookOpen, Plus, Trash2, Edit2, Search, CheckCircle, 
   Calendar, User, ArrowRight, Sparkles, RefreshCw
@@ -9,6 +10,7 @@ import {
 
 export default function CMSBlogsPage() {
   const { blogs, addBlog, updateBlog, deleteBlog } = useCMS();
+  const toast = useToast();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newPost, setNewPost] = useState({
@@ -21,20 +23,30 @@ export default function CMSBlogsPage() {
 
   const handleTogglePublish = (id: string, currentStatus?: string) => {
     const isCurrentlyPublished = currentStatus === 'published';
+    const nextStatus = isCurrentlyPublished ? 'draft' : 'published';
     updateBlog(id, {
-      status: isCurrentlyPublished ? 'draft' : 'published',
+      status: nextStatus,
     });
+    if (nextStatus === 'published') {
+      toast.publish('Published successfully!', 'Article is now available on the public website.');
+    } else {
+      toast.success('Draft saved successfully', 'Article has been reverted to draft status.');
+    }
   };
 
   const handleDelete = (id: string) => {
     if (confirm('Delete this blog post from MongoDB?')) {
       deleteBlog(id);
+      toast.delete('Deleted successfully!', 'The selected content has been removed.');
     }
   };
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPost.title) return;
+    if (!newPost.title.trim()) {
+      toast.validation('Please check your inputs.', 'Please enter an article title.');
+      return;
+    }
 
     addBlog({
       title: newPost.title,
@@ -59,6 +71,7 @@ export default function CMSBlogsPage() {
       author: 'Rohit Royal',
       coverImage: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&q=80&w=800'
     });
+    toast.publish('Published successfully!', 'Your latest content is now available on the public website.');
   };
 
   return (

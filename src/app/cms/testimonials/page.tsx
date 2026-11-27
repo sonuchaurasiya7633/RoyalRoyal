@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useCMS } from '@/context/CMSContext';
+import { useToast } from '@/context/ToastContext';
 import { 
   Quote, Plus, Trash2, Edit2, Star, CheckCircle, 
   Eye, EyeOff
@@ -10,6 +11,7 @@ import { CMSTestimonial, CMSStatus } from '@/types/cms';
 
 export default function CMSTestimonialsPage() {
   const { testimonials, addTestimonial, updateTestimonial, deleteTestimonial } = useCMS();
+  const toast = useToast();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState({
@@ -52,7 +54,10 @@ export default function CMSTestimonialsPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.customerName || !formData.review) return;
+    if (!formData.customerName.trim() || !formData.review.trim()) {
+      toast.validation('Please check your inputs.', 'Please provide customer name and review text.');
+      return;
+    }
 
     if (editingId) {
       updateTestimonial(editingId, {
@@ -64,6 +69,7 @@ export default function CMSTestimonialsPage() {
         status: formData.status,
         sortOrder: Number(formData.sortOrder)
       });
+      toast.success('Changes saved successfully!', 'Testimonial has been securely saved to the database.');
     } else {
       addTestimonial({
         customerName: formData.customerName,
@@ -74,6 +80,7 @@ export default function CMSTestimonialsPage() {
         status: formData.status,
         sortOrder: Number(formData.sortOrder)
       });
+      toast.publish('Published successfully!', 'New testimonial is now available on the public website.');
     }
     setIsModalOpen(false);
   };
@@ -149,7 +156,12 @@ export default function CMSTestimonialsPage() {
                   Edit
                 </button>
                 <button
-                  onClick={() => deleteTestimonial(t.id)}
+                  onClick={() => {
+                    if (confirm('Delete this testimonial from MongoDB?')) {
+                      deleteTestimonial(t.id);
+                      toast.delete('Deleted successfully!', 'The selected testimonial has been removed.');
+                    }
+                  }}
                   className="p-1 text-neutral-400 hover:text-rose-500"
                 >
                   <Trash2 className="w-3.5 h-3.5" />

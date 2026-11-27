@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useCMS } from '@/context/CMSContext';
+import { useToast } from '@/context/ToastContext';
+import CMSSaveButton, { SaveButtonState } from '@/components/ui/CMSSaveButton';
 import {
   Search, Globe, BarChart3, CheckCircle2, AlertTriangle, ExternalLink,
   Save, RefreshCw, Eye, ArrowUpRight, Sparkles, Tag, ShieldCheck
@@ -88,11 +90,11 @@ const DEFAULT_PAGES: PageSEO[] = [
 ];
 
 export default function CMSSeoPage() {
-  const { site, updateSite } = useCMS();
+  const { site, updateSite, saveToDB } = useCMS();
+  const toast = useToast();
   const [pages, setPages] = useState<PageSEO[]>(DEFAULT_PAGES);
   const [selectedPageId, setSelectedPageId] = useState<string>('home');
-  const [saved, setSaved] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const [saveButtonState, setSaveButtonState] = useState<SaveButtonState>('idle');
   const [lastSaved, setLastSaved] = useState<string | null>(null);
 
   // Load from MongoDB / LocalStorage
@@ -127,7 +129,8 @@ export default function CMSSeoPage() {
   };
 
   const handleSave = async () => {
-    setIsSaving(true);
+    setSaveButtonState('saving');
+    const toastId = toast.loading('Saving changes...', 'Your SEO changes are being processed.');
     try {
       localStorage.setItem('rr_cms_seo_pages', JSON.stringify(pages));
 
@@ -140,28 +143,28 @@ export default function CMSSeoPage() {
         });
       }
 
-      const res = await fetch('/api/cms/content', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          key: 'rr_cms_seo_pages',
-          data: pages,
-          value: pages,
-          updatedBy: 'CMS_ADMIN'
-        })
-      });
+      const success = await saveToDB('rr_cms_seo_pages', pages);
 
-      const json = await res.json();
-      if (json.success) {
-        setSaved(true);
+      if (success) {
+        setSaveButtonState('saved');
         setLastSaved(new Date().toLocaleTimeString());
-        setTimeout(() => setSaved(false), 2500);
+        toast.success(
+          'Changes saved successfully!',
+          'SEO metadata has been securely saved to MongoDB Atlas.',
+          toastId
+        );
+        setTimeout(() => setSaveButtonState('idle'), 3000);
+      } else {
+        setSaveButtonState('error');
+        toast.error('Unable to save changes.', 'Something went wrong. Please try again.', toastId);
       }
     } catch (e) {
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2500);
-    } finally {
-      setIsSaving(false);
+      setSaveButtonState('error');
+      if (!navigator.onLine) {
+        toast.network('Connection interrupted.', 'Please check your internet connection and try again.', toastId);
+      } else {
+        toast.error('Unable to save changes.', 'Something went wrong. Please try again.', toastId);
+      }
     }
   };
 
@@ -202,20 +205,13 @@ export default function CMSSeoPage() {
             <BarChart3 className="w-4 h-4" />
             <span>Search Console Analytics</span>
           </Link>
-          <button
+          <CMSSaveButton
+            state={saveButtonState}
             onClick={handleSave}
-            disabled={isSaving}
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-black font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 hover:shadow-lg hover:shadow-amber-500/20 transition-all disabled:opacity-50"
-          >
-            {isSaving ? (
-              <RefreshCw className="w-4 h-4 animate-spin" />
-            ) : saved ? (
-              <CheckCircle2 className="w-4 h-4" />
-            ) : (
-              <Save className="w-4 h-4" />
-            )}
-            <span>{isSaving ? 'Saving to Database...' : saved ? 'Saved to MongoDB' : 'Save Changes'}</span>
-          </button>
+            idleText="Save Changes"
+            savingText="Saving to Database..."
+            savedText="Saved to MongoDB!"
+          />
         </div>
       </div>
 
