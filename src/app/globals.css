@@ -209,6 +209,15 @@ html.light h6:not(.keep-white):not(.keep-white *) {
   color: #180514 !important;
 }
 
+/* Hero title & elements that must always stay pure white in both Light and Dark mode */
+.keep-white,
+.keep-white *,
+html.light .keep-white,
+html.light .keep-white * {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+
 /* Light mode form controls */
 html.light input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
 html.light select,

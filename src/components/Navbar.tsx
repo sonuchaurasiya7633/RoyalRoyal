@@ -49,7 +49,7 @@ export default function Navbar() {
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         isScrolled
           ? 'bg-[#050B14]/95 light:bg-white/95 backdrop-blur-md border-b border-[#0E203C] light:border-slate-200 py-3 shadow-xl shadow-black/40 light:shadow-sm'
-          : 'bg-[#050B14]/40 light:bg-white/70 backdrop-blur-md border-b border-white/5 light:border-slate-200/50 py-3.5'
+          : 'bg-[#050B14] light:bg-white backdrop-blur-md border-b border-white/10 light:border-slate-200/80 py-3.5 shadow-md shadow-black/20'
       }`}
     >
       {/* CMS Announcement Bar */}

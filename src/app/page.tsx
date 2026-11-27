@@ -388,11 +388,12 @@ export default function HomePage() {
           ========================================================= */}
       <section className="relative min-h-screen lg:h-screen lg:max-h-[100dvh] w-full flex flex-col justify-between items-center px-3 sm:px-6 lg:px-8 pt-20 sm:pt-24 pb-4 sm:pb-6 overflow-hidden z-10">
         
-        {/* Luxury Salon Hero Background — Full-Bleed 100% Crisp Visibility */}
+        {/* Luxury Salon Hero Background — Positioned cleanly below navbar with controlled height */}
         <div
-          className="absolute inset-0 w-full h-full bg-cover bg-center bg-no-repeat transition-all duration-700"
+          className="absolute top-20 sm:top-24 inset-x-0 bottom-0 w-full h-[calc(100%-5rem)] sm:h-[calc(100%-6rem)] bg-cover bg-no-repeat transition-all duration-700 pointer-events-none"
           style={{
             backgroundImage: `url('${activeHero?.backgroundUrl || '/images/hero-banner.png'}')`,
+            backgroundPosition: 'center top',
           }}
         />
 
@@ -433,7 +434,7 @@ export default function HomePage() {
 
             {/* Interactive Canvas Orbit Controls */}
             <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 z-20">
-              <span className="text-[9px] sm:text-[10px] text-gray-200 light:text-slate-700 uppercase tracking-widest font-bold mr-1 drop-shadow-md">
+              <span className="text-[9px] sm:text-[10px] text-white light:text-white uppercase tracking-widest font-bold mr-1 drop-shadow-md">
                 Aura Mode:
               </span>
               {[
@@ -475,19 +476,24 @@ export default function HomePage() {
             <span>Haute Grooming & Contemporary Barber Sanctuary</span>
           </motion.div>
 
-          {/* Large Bold Headline with high-contrast text shadow */}
+          {/* Large Bold Headline with high-contrast text shadow (pure white in both dark & light mode) */}
           <motion.h1
             initial={{ opacity: 0, y: 25 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3, duration: 0.7 }}
-            className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-serif font-black tracking-tight text-white light:text-slate-950 leading-[1.08] drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)]"
+            style={{ color: '#FFFFFF' }}
+            className="keep-white text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-serif font-black tracking-tight !text-white leading-[1.08] drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)]"
           >
             {activeHero?.headline ? (
-              <span className="whitespace-pre-line">{activeHero.headline}</span>
+              <span className="keep-white whitespace-pre-line !text-white" style={{ color: '#FFFFFF' }}>
+                {activeHero.headline}
+              </span>
             ) : (
               <>
-                Your Style. <br />
-                <span className="raspberry-gradient drop-shadow-[0_4px_16px_rgba(194,24,91,0.6)]">Your Identity.</span>
+                <span className="keep-white !text-white" style={{ color: '#FFFFFF' }}>Your Style.</span> <br />
+                <span className="keep-white !text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]" style={{ color: '#FFFFFF' }}>
+                  Your Identity.
+                </span>
               </>
             )}
           </motion.h1>
