@@ -1,0 +1,303 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root, html.dark {
+  --background: #09030A;
+  --foreground: #F8FAFC;
+  --card-bg: rgba(26, 10, 24, 0.75);
+  --card-border: rgba(194, 24, 91, 0.28);
+  --raspberry: #C2185B;
+  --raspberry-glow: rgba(194, 24, 91, 0.45);
+  --palesky: #E0F2FE;
+  --palesky-glow: rgba(224, 242, 254, 0.35);
+  --electric-blue: #C2185B;
+  --neon-cyan: #E0F2FE;
+}
+
+html.light {
+  --background: #FCF6F9;
+  --foreground: #180514;
+  --card-bg: rgba(255, 255, 255, 0.95);
+  --card-border: rgba(194, 24, 91, 0.18);
+  --raspberry: #C2185B;
+  --raspberry-glow: rgba(194, 24, 91, 0.25);
+  --palesky: #C2185B;
+  --palesky-glow: rgba(194, 24, 91, 0.2);
+  --electric-blue: #C2185B;
+  --neon-cyan: #C2185B;
+}
+
+body {
+  color: var(--foreground);
+  background-color: var(--background);
+  font-family: var(--font-inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  overflow-x: hidden;
+  transition: background-color 0.3s ease, color 0.3s ease;
+  letter-spacing: -0.015em;
+}
+
+/* Luxurious Raspberry & Pale Sky Text Gradients */
+.blue-cyan-gradient,
+.raspberry-gradient,
+.gold-gradient-text,
+.champagne-gradient {
+  background: linear-gradient(135deg, #E0F2FE 0%, #F472B6 35%, #C2185B 75%, #880E4F 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+html.light .blue-cyan-gradient,
+html.light .raspberry-gradient,
+html.light .gold-gradient-text,
+html.light .champagne-gradient {
+  background: linear-gradient(135deg, #C2185B 0%, #880E4F 100%) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+.electric-gradient-text {
+  background: linear-gradient(135deg, #FFFFFF 0%, #E0F2FE 45%, #C2185B 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+html.light .electric-gradient-text {
+  background: linear-gradient(135deg, #C2185B 0%, #7B0E44 100%) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+.raspberry-text-glow {
+  text-shadow: 0 0 20px rgba(194, 24, 91, 0.5), 0 0 40px rgba(224, 242, 254, 0.3);
+}
+
+/* High-Tech Pill and Glassmorphism */
+.biz-glass-panel, .glass-panel {
+  background: linear-gradient(135deg, rgba(28, 11, 26, 0.76) 0%, rgba(14, 5, 13, 0.88) 100%);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(194, 24, 91, 0.26);
+  box-shadow: 0 20px 50px -10px rgba(10, 0, 10, 0.8), inset 0 1px 0 0 rgba(224, 242, 254, 0.18);
+}
+
+.biz-card-interactive, .glass-card-interactive {
+  background: linear-gradient(145deg, rgba(30, 12, 28, 0.72) 0%, rgba(16, 6, 15, 0.88) 100%);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(194, 24, 91, 0.22);
+  box-shadow: 0 15px 35px -5px rgba(12, 0, 10, 0.6);
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.biz-card-interactive:hover, .glass-card-interactive:hover {
+  border-color: rgba(224, 242, 254, 0.6);
+  box-shadow: 0 20px 50px -5px rgba(194, 24, 91, 0.45), 0 0 25px rgba(224, 242, 254, 0.25), inset 0 1px 1px 0 rgba(224, 242, 254, 0.3);
+  transform: translateY(-4px);
+}
+
+/* Raspberry Primary Button */
+.biz-button-primary {
+  background: linear-gradient(135deg, #E91E63 0%, #C2185B 55%, #880E4F 100%);
+  border: 1px solid rgba(224, 242, 254, 0.3);
+  box-shadow: 0 10px 25px -5px rgba(194, 24, 91, 0.6), 0 0 15px rgba(224, 242, 254, 0.15);
+  color: #FFFFFF !important;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.biz-button-primary:hover {
+  background: linear-gradient(135deg, #F06292 0%, #C2185B 50%, #7B0E44 100%);
+  border-color: #E0F2FE;
+  box-shadow: 0 15px 35px -5px rgba(194, 24, 91, 0.75), 0 0 25px rgba(224, 242, 254, 0.4);
+  transform: scale(1.02);
+}
+
+/* Ambient Raspberry & Pale Sky Animated Beams */
+@keyframes ambientRaspberry {
+  0%, 100% { transform: translate(0px, 0px) scale(1); opacity: 0.22; }
+  50% { transform: translate(60px, 40px) scale(1.2); opacity: 0.45; }
+}
+
+@keyframes ambientPaleSky {
+  0%, 100% { transform: translate(0px, 0px) scale(1); opacity: 0.25; }
+  50% { transform: translate(-50px, -40px) scale(1.15); opacity: 0.48; }
+}
+
+.animate-biz-cyan, .animate-palesky-glow {
+  animation: ambientPaleSky 9s ease-in-out infinite;
+}
+
+.animate-biz-blue, .animate-raspberry-glow {
+  animation: ambientRaspberry 11s ease-in-out infinite;
+}
+
+/* Horizontal Tech Accent Line */
+.tech-accent-line {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tech-accent-line::before,
+.tech-accent-line::after {
+  content: "";
+  height: 1px;
+  width: 28px;
+  background: linear-gradient(90deg, transparent, #C2185B);
+}
+.tech-accent-line::after {
+  background: linear-gradient(90deg, #E0F2FE, transparent);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+::-webkit-scrollbar-thumb {
+  background: #2C0F27;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #C2185B;
+}
+
+/* ========================================================
+   LIGHT MODE ENTERPRISE STYLES (CRISP CONTRAST & READABILITY)
+   ======================================================== */
+/* ========================================================
+   LIGHT MODE ENTERPRISE STYLES (CRISP CONTRAST & READABILITY)
+   ======================================================== */
+html.light body {
+  background-color: #FCF6F9 !important;
+  color: #180514 !important;
+}
+
+/* Light mode panels & cards */
+html.light .biz-glass-panel,
+html.light .glass-panel,
+html.light .glass-card {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(254, 244, 248, 0.96) 100%) !important;
+  border-color: rgba(194, 24, 91, 0.18) !important;
+  box-shadow: 0 10px 30px -5px rgba(194, 24, 91, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 1) !important;
+  color: #180514 !important;
+}
+
+html.light .biz-card-interactive,
+html.light .glass-card-interactive {
+  background: #FFFFFF !important;
+  border-color: rgba(194, 24, 91, 0.16) !important;
+  box-shadow: 0 8px 25px -4px rgba(194, 24, 91, 0.07) !important;
+  color: #180514 !important;
+}
+
+html.light .biz-card-interactive:hover,
+html.light .glass-card-interactive:hover {
+  border-color: rgba(194, 24, 91, 0.45) !important;
+  box-shadow: 0 16px 36px -4px rgba(194, 24, 91, 0.18), inset 0 1px 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+/* Headings in Light Mode */
+html.light h1:not(.keep-white):not(.keep-white *),
+html.light h2:not(.keep-white):not(.keep-white *),
+html.light h3:not(.keep-white):not(.keep-white *),
+html.light h4:not(.keep-white):not(.keep-white *),
+html.light h5:not(.keep-white):not(.keep-white *),
+html.light h6:not(.keep-white):not(.keep-white *) {
+  color: #180514 !important;
+}
+
+/* Light mode form controls */
+html.light input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
+html.light select,
+html.light textarea {
+  background-color: #FFFFFF !important;
+  border-color: #E2CDD7 !important;
+  color: #180514 !important;
+}
+
+html.light input::placeholder,
+html.light textarea::placeholder {
+  color: #8C6D80 !important;
+}
+
+/* Light mode borders */
+html.light .border-\[\#162744\],
+html.light .border-\[\#252A30\],
+html.light .border-\[\#202E33\],
+html.light .border-\[\#1C262A\],
+html.light .border-\[\#1E292D\],
+html.light .border-\[\#2C0F27\] {
+  border-color: #EAD0DC !important;
+}
+
+/* Light mode sub-boxes inside cards */
+html.light .bg-\[\#180B1B\],
+html.light .bg-\[\#0A1322\],
+html.light .bg-\[\#0B0F13\],
+html.light .bg-\[\#090D0E\],
+html.light .bg-\[\#12181A\],
+html.light .bg-\[\#200D22\] {
+  background-color: #FBF0F5 !important;
+  border-color: #EAD0DC !important;
+}
+
+/* High-contrast text colors in Light Mode */
+html.light .text-gray-100 {
+  color: #0f172a !important;
+}
+
+html.light .text-gray-200 {
+  color: #1e293b !important;
+}
+
+html.light .text-gray-300 {
+  color: #334155 !important;
+}
+
+html.light .text-gray-400 {
+  color: #475569 !important;
+}
+
+html.light .text-gray-500 {
+  color: #64748b !important;
+}
+
+/* In light mode, pale sky / cyan accent text on standard surfaces MUST be deep vibrant Raspberry */
+html.light .text-\[\#E0F2FE\]:not(button *):not(a[class*="bg-gradient"] *):not(button):not(a[class*="bg-gradient"]):not(.keep-palesky):not(.keep-white):not(.keep-white *),
+html.light .text-\[\#00D2FF\]:not(button *):not(a[class*="bg-gradient"] *),
+html.light .text-palesky:not(button *):not(a[class*="bg-gradient"] *) {
+  color: #C2185B !important;
+}
+
+/* Light mode text readability for white text labels (exempting buttons and badges) */
+html.light .text-white:not(button):not(button *):not(a[class*="bg-gradient"]):not(a[class*="bg-gradient"] *):not(a[class*="bg-rose"]):not(a[class*="bg-rose"] *):not(a[class*="bg-emerald"]):not(a[class*="bg-emerald"] *):not(a[class*="bg-blue"]):not(a[class*="bg-blue"] *):not(span[class*="bg-gradient"]):not(span[class*="bg-gradient"] *):not(span[class*="bg-\[\#C2185B\]"]):not(span[class*="bg-\[\#C2185B\]"] *):not(.keep-white):not(.keep-white *) {
+  color: #180514 !important;
+}
+
+/* Light Mode Footer */
+html.light footer {
+  background-color: #FAF2F6 !important;
+  border-color: #EAD0DC !important;
+  color: #556275 !important;
+}
+
+/* Buttons and gradient badges retain crisp white text in Light Mode */
+html.light .biz-button-primary,
+html.light .biz-button-primary *,
+html.light button[class*="bg-gradient"],
+html.light button[class*="bg-gradient"] *,
+html.light a[class*="bg-gradient"],
+html.light a[class*="bg-gradient"] *,
+html.light span[class*="bg-gradient"],
+html.light span[class*="bg-gradient"] * {
+  color: #FFFFFF !important;
+}
+
+/* Keep-white utility for photo overlays and dark badges */
+.keep-white,
+.keep-white * {
+  color: #FFFFFF !important;
+}
