@@ -67,11 +67,9 @@ export default function Navbar() {
       }`}
     >
       {/* CMS Announcement Bar */}
-      {site?.announcementBarEnabled && site?.announcementBarText && (
-        <div className="bg-gradient-to-r from-[#0066FF] via-[#7928CA] to-[#C2185B] text-white text-[10px] sm:text-xs font-bold py-1.5 px-4 text-center tracking-wider mb-2 -mt-2">
-          {site.announcementBarText}
-        </div>
-      )}
+      <div className="bg-gradient-to-r from-[#0066FF] via-[#7928CA] to-[#C2185B] text-white text-[10px] sm:text-xs font-bold py-1.5 px-4 text-center tracking-wider mb-2 -mt-2">
+        {site?.announcementBarText || '✨ Book Online & Get 10% Off Your First Visit — Limited Slots!'}
+      </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between">
@@ -276,53 +274,27 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* Mobile Right Controls */}
+          {/* Mobile Right Controls (Matches Screenshot exactly) */}
           <div className="flex lg:hidden items-center gap-2">
-            <button
-              onClick={openDrawer}
-              className="relative p-2 rounded-full border border-[#C2185B]/40 bg-[#160B1B] light:bg-pink-50 text-gray-200 light:text-slate-800"
-              aria-label="Open Ritual Cart"
-            >
-              <ShoppingBag className="w-4 h-4 text-[#E0F2FE] light:text-[#C2185B]" />
-              {itemCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#C2185B] text-white font-black text-[9px] flex items-center justify-center shadow-md">
-                  {itemCount}
-                </span>
-              )}
-            </button>
             <NotificationBell role="CUSTOMER" />
             
-            {/* Mobile User Avatar / Login */}
-            {currentUser ? (
-              <Link
-                href="/profile"
-                className="w-8 h-8 rounded-full overflow-hidden border border-amber-400/80 flex items-center justify-center bg-gradient-to-tr from-[#C2185B] to-amber-500 text-white font-bold text-xs"
-                title={currentUser.name}
-              >
-                {currentUser.avatar ? (
-                  <img src={currentUser.avatar} alt={currentUser.name} className="w-full h-full object-cover" />
-                ) : (
-                  <span>{currentUser.name ? currentUser.name[0].toUpperCase() : 'U'}</span>
-                )}
-              </Link>
-            ) : (
-              <Link
-                href="/login"
-                className="p-2 rounded-full border border-white/20 light:border-slate-300 text-gray-200 light:text-slate-800"
-                aria-label="Login"
-                title="Login"
-              >
-                <User className="w-4 h-4 text-[#E0F2FE] light:text-[#C2185B]" />
-              </Link>
-            )}
-
             <button
               onClick={toggleTheme}
-              className="p-2 rounded-full border border-[#162947] light:border-slate-300 text-[#00D2FF] light:text-blue-600"
+              className="p-2 rounded-full border border-[#162947] light:border-slate-300 text-[#00D2FF] light:text-blue-600 bg-[#0C172A] light:bg-slate-100 shadow-sm"
               aria-label="Toggle Theme"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
+
+            {/* Mobile BOOK Pill Button */}
+            <Link
+              href="/#booking"
+              className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#E91E63] via-[#C2185B] to-[#880E4F] text-white font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-md shadow-[#C2185B]/40 hover:scale-105 active:scale-95 transition-all"
+            >
+              <Calendar className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>BOOK</span>
+            </Link>
+
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-2 text-white light:text-slate-900 rounded-xl bg-[#0B172B] light:bg-slate-100 border border-[#183159] light:border-slate-300"

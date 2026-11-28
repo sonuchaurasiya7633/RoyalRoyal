@@ -477,6 +477,19 @@ export default function HomePage() {
         {/* Top/Center Main Stack */}
         <div className="relative flex-1 flex flex-col justify-center items-center max-w-3xl lg:max-w-4xl mx-auto text-center space-y-2.5 sm:space-y-3.5 z-20 px-2 sm:px-4 my-auto">
           
+          {/* Live Status Indicator Pill (Matches Reference) */}
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/60 light:bg-white/85 backdrop-blur-md border border-emerald-500/30 text-xs shadow-md"
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="text-gray-300 light:text-slate-700 text-[11px] font-medium">Live Status:</span>
+            <span className="text-emerald-400 font-bold text-[11px]">Open</span>
+            <ChevronRight className="w-3 h-3 text-gray-400" />
+          </motion.div>
+
           {/* Crest Logo Header with Aura Mode Controls */}
           <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
@@ -542,23 +555,22 @@ export default function HomePage() {
             <span>Haute Grooming & Contemporary Barber Sanctuary</span>
           </motion.div>
 
-          {/* Large Bold Headline with high-contrast text shadow (pure white in both dark & light mode) */}
+          {/* Headline (Your Style. Your in White, Identity. in Golden Amber matching screenshot) */}
           <motion.h1
             initial={{ opacity: 0, y: 25 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3, duration: 0.7 }}
-            style={{ color: '#FFFFFF' }}
-            className="keep-white text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-serif font-black tracking-tight !text-white leading-[1.08] drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)]"
+            className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-serif font-black tracking-tight leading-[1.08] drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)]"
           >
             {activeHero?.headline ? (
-              <span className="keep-white whitespace-pre-line !text-white" style={{ color: '#FFFFFF' }}>
+              <span className="whitespace-pre-line text-white">
                 {activeHero.headline}
               </span>
             ) : (
               <>
-                <span className="keep-white !text-white" style={{ color: '#FFFFFF' }}>Your Style.</span> <br />
-                <span className="keep-white !text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]" style={{ color: '#FFFFFF' }}>
-                  Your Identity.
+                <span className="text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]">Your Style. Your</span> <br />
+                <span className="text-amber-400 font-serif drop-shadow-[0_4px_20px_rgba(245,158,11,0.7)]" style={{ color: '#FBBF24' }}>
+                  Identity.
                 </span>
               </>
             )}
@@ -573,12 +585,12 @@ export default function HomePage() {
             {activeHero?.subheadline || 'Delhi\'s most coveted haute grooming destination. Where artistry meets obsession.'}
           </motion.p>
 
-          {/* CTAs */}
+          {/* CTAs (Full width on mobile with clean arrows) */}
           <motion.div
             initial={{ opacity: 0, y: 25 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.5, duration: 0.7 }}
-            className="flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-3.5 pt-1"
+            className="w-full max-w-md flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-3.5 pt-1"
           >
             <Link
               href="/#booking"
@@ -590,40 +602,103 @@ export default function HomePage() {
 
             <Link
               href="/#services"
-              className="w-full sm:w-auto px-6 py-3 rounded-full bg-black/60 light:bg-white/80 backdrop-blur-md border border-white/20 light:border-pink-200 text-white light:text-slate-900 font-semibold text-xs uppercase tracking-[0.14em] transition-all duration-300 flex items-center justify-center gap-2 hover:scale-105 hover:border-[#E0F2FE]"
+              className="w-full sm:w-auto px-6 py-3 rounded-full bg-black/60 light:bg-white/80 backdrop-blur-md border border-amber-300/40 text-white light:text-slate-900 font-semibold text-xs uppercase tracking-[0.14em] transition-all duration-300 flex items-center justify-center gap-2 hover:scale-105 hover:border-amber-400"
             >
               <span>Build Custom Ritual</span>
-              <ChevronRight className="w-3.5 h-3.5 text-[#E0F2FE] light:text-[#C2185B]" />
+              <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
             </Link>
           </motion.div>
 
         </div>
 
-        {/* Bottom Interactive Micro-Stats Bar (Fits inside the 1st screen fold!) */}
+        {/* Bottom Interactive Micro-Stats Bar (2x2 on mobile matching screenshot) */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.6, duration: 0.8 }}
           className="w-full max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 z-20 pt-2 pb-1"
         >
-          <div className="biz-card-interactive p-3 sm:p-3.5 rounded-xl text-left border-l-2 border-l-[#C2185B] bg-black/60 light:bg-white/85 backdrop-blur-md">
-            <div className="text-lg sm:text-xl font-serif font-bold text-[#E0F2FE] light:text-[#C2185B]">4.9 ★</div>
-            <div className="text-[10px] sm:text-[11px] text-gray-300 light:text-slate-600 mt-0.5 font-medium">Verified Client Score</div>
+          <div className="biz-card-interactive p-3 sm:p-3.5 rounded-2xl text-left bg-black/60 light:bg-white/85 backdrop-blur-md border border-white/10 light:border-pink-200 shadow-lg flex items-center gap-2.5">
+            <Star className="w-5 h-5 text-amber-400 fill-amber-400 shrink-0" />
+            <div>
+              <div className="text-sm sm:text-base font-serif font-black text-white light:text-slate-900 leading-tight">4.9 ★</div>
+              <div className="text-[10px] text-gray-300 light:text-slate-600 font-medium">Verified Client Score</div>
+            </div>
           </div>
-          <div className="biz-card-interactive p-3 sm:p-3.5 rounded-xl text-left border-l-2 border-l-[#E0F2FE] light:border-l-[#C2185B] bg-black/60 light:bg-white/85 backdrop-blur-md">
-            <div className="text-lg sm:text-xl font-serif font-bold text-[#E0F2FE] light:text-[#C2185B]">100%</div>
-            <div className="text-[10px] sm:text-[11px] text-gray-300 light:text-slate-600 mt-0.5 font-medium">Zero Double Booking</div>
+          <div className="biz-card-interactive p-3 sm:p-3.5 rounded-2xl text-left bg-black/60 light:bg-white/85 backdrop-blur-md border border-white/10 light:border-pink-200 shadow-lg flex items-center gap-2.5">
+            <Calendar className="w-5 h-5 text-pink-400 shrink-0" />
+            <div>
+              <div className="text-sm sm:text-base font-serif font-black text-white light:text-slate-900 leading-tight">100%</div>
+              <div className="text-[10px] text-gray-300 light:text-slate-600 font-medium">Zero Double Booking</div>
+            </div>
           </div>
-          <div className="biz-card-interactive p-3 sm:p-3.5 rounded-xl text-left border-l-2 border-l-[#C2185B] bg-black/60 light:bg-white/85 backdrop-blur-md">
-            <div className="text-lg sm:text-xl font-serif font-bold text-white light:text-slate-900">Razorpay</div>
-            <div className="text-[10px] sm:text-[11px] text-gray-300 light:text-slate-600 mt-0.5 font-medium">256-Bit SSL Gateway</div>
+          <div className="biz-card-interactive p-3 sm:p-3.5 rounded-2xl text-left bg-black/60 light:bg-white/85 backdrop-blur-md border border-white/10 light:border-pink-200 shadow-lg flex items-center gap-2.5">
+            <Shield className="w-5 h-5 text-emerald-400 shrink-0" />
+            <div>
+              <div className="text-sm sm:text-base font-serif font-black text-white light:text-slate-900 leading-tight">Razorpay</div>
+              <div className="text-[10px] text-gray-300 light:text-slate-600 font-medium">256-Bit SSL Gateway</div>
+            </div>
           </div>
-          <div className="biz-card-interactive p-3 sm:p-3.5 rounded-xl text-left border-l-2 border-l-[#E0F2FE] light:border-l-[#C2185B] bg-black/60 light:bg-white/85 backdrop-blur-md">
-            <div className="text-lg sm:text-xl font-serif font-bold text-[#E0F2FE] light:text-[#C2185B]">100%</div>
-            <div className="text-[10px] sm:text-[11px] text-gray-300 light:text-slate-600 mt-0.5 font-medium">In-Salon Luxury Craft</div>
+          <div className="biz-card-interactive p-3 sm:p-3.5 rounded-2xl text-left bg-black/60 light:bg-white/85 backdrop-blur-md border border-white/10 light:border-pink-200 shadow-lg flex items-center gap-2.5">
+            <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
+            <div>
+              <div className="text-sm sm:text-base font-serif font-black text-white light:text-slate-900 leading-tight">100%</div>
+              <div className="text-[10px] text-gray-300 light:text-slate-600 font-medium">In-Salon Luxury Craft</div>
+            </div>
           </div>
         </motion.div>
 
+      </section>
+
+      {/* =========================================================
+          OUR SERVICES QUICK CATEGORY CAROUSEL / STRIP (Matches Screenshot)
+          ========================================================= */}
+      <section className="max-w-5xl mx-auto px-4 py-8 rounded-3xl bg-[#FAF7F2] text-slate-900 border border-amber-900/10 shadow-xl my-6">
+        <div className="flex items-center justify-center gap-3 mb-6">
+          <div className="h-[1px] w-12 bg-amber-700/40" />
+          <h2 className="font-serif font-bold text-xl sm:text-2xl text-slate-900 tracking-wide">
+            Our Services
+          </h2>
+          <div className="h-[1px] w-12 bg-amber-700/40" />
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+          {[
+            { label: 'Hair Care', icon: Scissors, cat: 'HAIRCUT' },
+            { label: 'Skin & Facials', icon: Sparkles, cat: 'SKIN SPA' },
+            { label: 'Makeup (Bridal & Party)', icon: Palette, cat: 'REJUVENATION' },
+            { label: 'Nails & Care', icon: Droplet, cat: 'ALL' },
+            { label: "Men's Grooming", icon: UserCheck, cat: 'BEARD' },
+          ].map((cat) => (
+            <button
+              key={cat.label}
+              type="button"
+              onClick={() => {
+                setActiveCategory(cat.cat);
+                const el = document.getElementById('services');
+                if (el) el.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="p-4 rounded-2xl bg-[#FFFDF9] hover:bg-white border border-amber-900/10 hover:border-[#C2185B]/40 transition-all shadow-sm hover:shadow-md flex flex-col items-center justify-center text-center gap-2 group cursor-pointer"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-amber-50 group-hover:bg-pink-50 flex items-center justify-center transition-colors">
+                <cat.icon className="w-6 h-6 text-slate-800 group-hover:text-[#C2185B] transition-colors" />
+              </div>
+              <span className="font-bold text-xs text-slate-800 group-hover:text-[#C2185B] transition-colors leading-tight">
+                {cat.label}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-6 flex justify-center">
+          <Link
+            href="/services"
+            className="px-6 py-2.5 rounded-full border border-amber-900/40 hover:border-amber-900 bg-white hover:bg-amber-50 text-slate-900 font-bold text-xs tracking-wider uppercase transition-all shadow-sm flex items-center gap-2 hover:scale-105"
+          >
+            <span>View All Services</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
       </section>
 
       {/* Main Content Sections with Luxury Spacing */}
