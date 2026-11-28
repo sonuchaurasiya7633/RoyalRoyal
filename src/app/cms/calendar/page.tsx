@@ -150,6 +150,24 @@ export default function CMSCalendarPage() {
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-black/40">
                             {b.status}
                           </span>
+                          {b.status === 'PENDING' && (
+                            <>
+                              <button
+                                disabled={updatingId === b.id}
+                                onClick={() => handleStatusChange(b.id, 'CONFIRMED')}
+                                className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition-all"
+                              >
+                                Accept
+                              </button>
+                              <button
+                                disabled={updatingId === b.id}
+                                onClick={() => handleStatusChange(b.id, 'REJECTED')}
+                                className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold transition-all"
+                              >
+                                Reject
+                              </button>
+                            </>
+                          )}
                           {b.status === 'CONFIRMED' && (
                             <button
                               disabled={updatingId === b.id}

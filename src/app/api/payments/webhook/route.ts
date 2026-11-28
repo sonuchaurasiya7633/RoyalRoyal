@@ -61,7 +61,6 @@ export async function POST(req: NextRequest) {
         await BookingModel.findOneAndUpdate(
           { bookingId },
           {
-            status: 'CONFIRMED',
             paymentStatus: 'PAID',
             razorpayPaymentId: paymentId,
             razorpayOrderId: orderId,

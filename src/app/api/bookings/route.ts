@@ -70,7 +70,8 @@ export async function POST(req: NextRequest) {
 
       const price = Number(body.price || body.totalAmount || 750);
       const isOnline = body.paymentMethod === 'ONLINE_RAZORPAY';
-      const initialStatus = isOnline && body.paymentStatus === 'PAID' ? 'CONFIRMED' : 'PENDING';
+      // System Rule: Every new customer booking strictly begins in PENDING status regardless of payment method
+      const initialStatus = 'PENDING';
       const initialPaymentStatus = body.paymentStatus || (isOnline ? 'PAID' : 'UNPAID');
 
       const booking = await BookingModel.create({

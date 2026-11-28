@@ -352,7 +352,7 @@ export default function HomePage() {
           services: bookedServices,
           totalAmount: currentTotal,
           balanceDue: currentTotal,
-          status: 'CONFIRMED',
+          status: 'PENDING',
           paymentStatus: 'PENDING',
           paymentMethod: 'PAY_AT_SALON',
           specialNotes: notes
@@ -376,6 +376,7 @@ export default function HomePage() {
             stylist: 'Rohit Sharma (Master Artisan)',
             paymentMethod: 'PAY_AT_SALON',
             paymentStatus: 'PENDING',
+            status: 'PENDING',
             customerNotes: notes || ''
           })
         }).catch(() => {});
@@ -383,8 +384,8 @@ export default function HomePage() {
         setIsBookingLoading(false);
         setBookingConfirmed(newApt);
         toast.success(
-          'Appointment Confirmed!',
-          `Booking ${newApt.appointmentNumber} secured. Pay ${formatCurrencyINR(currentTotal)} after your service at the salon desk.`
+          'Booking Request Submitted!',
+          `Booking ${newApt.appointmentNumber} submitted. Awaiting salon confirmation. Pay ${formatCurrencyINR(currentTotal)} after your service at the salon desk.`
         );
         setTimeout(() => {
           router.push(`/booking-confirmation?ref=${newApt.appointmentNumber}`);
@@ -421,7 +422,7 @@ export default function HomePage() {
               services: bookedServices,
               totalAmount: currentTotal,
               balanceDue: 0,
-              status: 'CONFIRMED',
+              status: 'PENDING',
               paymentStatus: 'PAID',
               paymentMethod: 'ONLINE_RAZORPAY',
               razorpayOrderId: paymentDetails.razorpayOrderId,
@@ -445,6 +446,7 @@ export default function HomePage() {
                 stylist: 'Rohit Sharma (Master Artisan)',
                 paymentMethod: 'ONLINE_RAZORPAY',
                 paymentStatus: 'PAID',
+                status: 'PENDING',
                 customerNotes: notes || ''
               })
             }).catch(() => {});
@@ -452,8 +454,8 @@ export default function HomePage() {
             setIsBookingLoading(false);
             setBookingConfirmed(newApt);
             toast.success(
-              'Payment & Booking Confirmed!',
-              `Booking ${newApt.appointmentNumber} secured with 100% online payment.`
+              'Payment Received — Awaiting Confirmation',
+              `Booking ${newApt.appointmentNumber} secured with 100% online payment. Awaiting salon confirmation.`
             );
             setTimeout(() => {
               router.push(`/booking-confirmation?ref=${newApt.appointmentNumber}`);
@@ -1566,15 +1568,19 @@ export default function HomePage() {
             </div>
 
             <div>
-              <span className="text-[10px] text-[#E0F2FE] light:text-[#C2185B] font-bold uppercase tracking-widest block">
-                Appointment Confirmed
+              <span className="text-[10px] text-amber-400 font-bold uppercase tracking-widest block">
+                Booking Request Submitted — Awaiting Confirmation
               </span>
-              <h3 className="text-2xl font-serif font-bold text-white light:text-slate-900 mt-1">
-                Your Chair is Secured
+              <h3 className="text-xl sm:text-2xl font-serif font-bold text-white light:text-slate-900 mt-1">
+                Your Request is Under Salon Review
               </h3>
               <p className="text-xs text-gray-300 light:text-slate-600 mt-1.5">
                 Booking Reference: <strong className="text-[#E0F2FE] light:text-[#C2185B] font-mono font-bold text-sm">{bookingConfirmed.appointmentNumber}</strong>
               </p>
+              <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 font-semibold text-[11px]">
+                <Clock className="w-3 h-3" />
+                <span>Awaiting Salon Admin Confirmation</span>
+              </div>
             </div>
 
             <div className="bg-[#180B1B] light:bg-slate-50 p-4 rounded-2xl border border-[#2C0F27] light:border-slate-200 text-xs text-left space-y-2.5">

@@ -86,7 +86,6 @@ export async function POST(request: NextRequest) {
           { bookingId },
           {
             paymentStatus: 'PAID',
-            status: 'CONFIRMED',
             razorpayOrderId,
             razorpayPaymentId,
           }
@@ -98,10 +97,9 @@ export async function POST(request: NextRequest) {
 
     // 5. Emit Realtime Alert & Staff Notification
     if (bookingId) {
-      realtimeBus.emitBookingUpdate(bookingId, 'PAYMENT_CONFIRMED', {
+      realtimeBus.emitBookingUpdate(bookingId, 'PAYMENT_RECEIVED', {
         razorpayPaymentId,
         paymentStatus: 'PAID',
-        status: 'CONFIRMED',
       });
 
       sendStaffPushNotification(

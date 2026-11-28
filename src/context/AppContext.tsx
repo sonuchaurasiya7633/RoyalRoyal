@@ -188,8 +188,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const payload = JSON.parse(event.data);
           if (payload?.type === 'CONNECTED') return;
 
-          // If a new booking alert arrives, refresh bookings
-          if (payload?.status === 'NEW_BOOKING_ALERT' || payload?.action === 'NEW_BOOKING_ALERT') {
+          // Synchronize immediately on any booking or notification event
+          if (
+            payload?.status ||
+            payload?.bookingId ||
+            payload?.action ||
+            payload?.type === 'NOTIFICATION' ||
+            payload?.type === 'BOOKING_UPDATE'
+          ) {
             fetchLiveBookings();
             fetchLiveNotifications();
           }
@@ -474,6 +480,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ...data,
       id: generateId('apt'),
       appointmentNumber: aptNumber,
+      status: 'PENDING',
       isViewedByAdmin: false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
@@ -501,7 +508,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         totalAmount: data.totalAmount,
         paymentMethod: data.paymentMethod || 'PAY_AT_SALON',
         paymentStatus: data.paymentStatus || 'UNPAID',
-        status: data.status || 'PENDING',
+        status: 'PENDING',
         customerNotes: data.specialNotes || ''
       })
     }).catch(err => console.warn('Could not sync booking to MongoDB:', err));

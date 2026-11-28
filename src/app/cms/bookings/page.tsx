@@ -339,12 +339,22 @@ export default function CMSBookingsPage() {
                         Inspect
                       </button>
                       {apt.status === 'PENDING' && (
-                        <button
-                          onClick={() => handleStatusChange(apt.id, 'CONFIRMED')}
-                          className="px-2.5 py-1 rounded-lg bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 text-xs font-semibold"
-                        >
-                          Confirm
-                        </button>
+                        <>
+                          <button
+                            onClick={() => handleStatusChange(apt.id, 'CONFIRMED')}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 text-xs font-semibold"
+                            title="Accept and confirm booking"
+                          >
+                            Accept
+                          </button>
+                          <button
+                            onClick={() => handleStatusChange(apt.id, 'REJECTED')}
+                            className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-400 hover:bg-rose-500/30 text-xs font-semibold"
+                            title="Reject booking"
+                          >
+                            Reject
+                          </button>
+                        </>
                       )}
                       {apt.status === 'CONFIRMED' && (
                         <button
@@ -525,41 +535,62 @@ export default function CMSBookingsPage() {
 
               {/* Lifecycle Advance Buttons */}
               <div className="pt-2 flex flex-wrap gap-2">
-                <button
-                  disabled={isActionLoading}
-                  onClick={() => handleStatusChange(selectedBooking.id, 'CONFIRMED')}
-                  className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs"
-                >
-                  Confirm
-                </button>
-                <button
-                  disabled={isActionLoading}
-                  onClick={() => handleStatusChange(selectedBooking.id, 'CHECKED_IN')}
-                  className="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs"
-                >
-                  Check In
-                </button>
-                <button
-                  disabled={isActionLoading}
-                  onClick={() => handleStatusChange(selectedBooking.id, 'IN_PROGRESS')}
-                  className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs"
-                >
-                  In Progress
-                </button>
-                <button
-                  disabled={isActionLoading}
-                  onClick={() => handleStatusChange(selectedBooking.id, 'COMPLETED')}
-                  className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
-                >
-                  Complete
-                </button>
-                <button
-                  disabled={isActionLoading}
-                  onClick={() => handleStatusChange(selectedBooking.id, 'CANCELLED')}
-                  className="px-4 py-2.5 rounded-xl bg-rose-600/20 text-rose-400 hover:bg-rose-600/30 font-bold text-xs"
-                >
-                  Cancel
-                </button>
+                {selectedBooking.status === 'PENDING' ? (
+                  <>
+                    <button
+                      disabled={isActionLoading}
+                      onClick={() => handleStatusChange(selectedBooking.id, 'CONFIRMED')}
+                      className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
+                    >
+                      Accept & Confirm
+                    </button>
+                    <button
+                      disabled={isActionLoading}
+                      onClick={() => handleStatusChange(selectedBooking.id, 'REJECTED')}
+                      className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs"
+                    >
+                      Reject Request
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      disabled={isActionLoading}
+                      onClick={() => handleStatusChange(selectedBooking.id, 'CONFIRMED')}
+                      className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs"
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      disabled={isActionLoading}
+                      onClick={() => handleStatusChange(selectedBooking.id, 'CHECKED_IN')}
+                      className="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs"
+                    >
+                      Check In
+                    </button>
+                    <button
+                      disabled={isActionLoading}
+                      onClick={() => handleStatusChange(selectedBooking.id, 'IN_PROGRESS')}
+                      className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs"
+                    >
+                      In Progress
+                    </button>
+                    <button
+                      disabled={isActionLoading}
+                      onClick={() => handleStatusChange(selectedBooking.id, 'COMPLETED')}
+                      className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
+                    >
+                      Complete
+                    </button>
+                    <button
+                      disabled={isActionLoading}
+                      onClick={() => handleStatusChange(selectedBooking.id, 'CANCELLED')}
+                      className="px-4 py-2.5 rounded-xl bg-rose-600/20 text-rose-400 hover:bg-rose-600/30 font-bold text-xs"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>

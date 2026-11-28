@@ -103,22 +103,56 @@ function BookingConfirmationContent() {
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 space-y-8 animate-in fade-in duration-300">
       
       {/* Celebratory Banner Card */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#160B1B] via-[#0E0713] to-[#050B14] border border-[#C2185B]/40 p-6 sm:p-8 shadow-2xl text-center space-y-4">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 p-0.5 shadow-xl shadow-emerald-500/20 animate-bounce">
+      <div className={`relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#160B1B] via-[#0E0713] to-[#050B14] border p-6 sm:p-8 shadow-2xl text-center space-y-4 ${
+        booking.status === 'CONFIRMED'
+          ? 'border-emerald-500/40'
+          : booking.status === 'REJECTED'
+          ? 'border-rose-500/40'
+          : 'border-amber-500/40'
+      }`}>
+        <div className={`inline-flex items-center justify-center w-16 h-16 rounded-full p-0.5 shadow-xl animate-bounce ${
+          booking.status === 'CONFIRMED'
+            ? 'bg-gradient-to-tr from-emerald-500 to-teal-400 shadow-emerald-500/20'
+            : booking.status === 'REJECTED'
+            ? 'bg-gradient-to-tr from-rose-500 to-red-600 shadow-rose-500/20'
+            : 'bg-gradient-to-tr from-amber-500 to-yellow-400 shadow-amber-500/20'
+        }`}>
           <div className="w-full h-full bg-[#050B14] rounded-full flex items-center justify-center">
-            <CheckCircle2 className="w-8 h-8 text-emerald-400" />
+            {booking.status === 'CONFIRMED' ? (
+              <CheckCircle2 className="w-8 h-8 text-emerald-400" />
+            ) : booking.status === 'REJECTED' ? (
+              <AlertCircle className="w-8 h-8 text-rose-400" />
+            ) : (
+              <Clock className="w-8 h-8 text-amber-400" />
+            )}
           </div>
         </div>
 
         <div className="space-y-1">
-          <span className="text-[10px] sm:text-xs font-black uppercase tracking-[0.25em] text-amber-400">
-            ★ Suite Reservation Confirmed
+          <span className={`text-[10px] sm:text-xs font-black uppercase tracking-[0.25em] ${
+            booking.status === 'CONFIRMED' ? 'text-emerald-400' : booking.status === 'REJECTED' ? 'text-rose-400' : 'text-amber-400'
+          }`}>
+            {booking.status === 'CONFIRMED'
+              ? '★ Appointment Confirmed'
+              : booking.status === 'REJECTED'
+              ? '★ Slot Unavailable'
+              : '★ Booking Request Submitted — Awaiting Confirmation'}
           </span>
           <h1 className="text-2xl sm:text-4xl font-serif font-black text-white tracking-tight">
-            Your Royal Ritual is Locked
+            {booking.status === 'CONFIRMED'
+              ? 'Your Royal Ritual is Confirmed'
+              : booking.status === 'REJECTED'
+              ? 'Booking Request Declined'
+              : 'Booking Request Submitted — Awaiting Confirmation'}
           </h1>
           <p className="text-xs sm:text-sm text-gray-300 font-medium max-w-md mx-auto pt-1">
-            Thank you, <strong className="text-white">{booking.customerName}</strong>. Your private suite and craftsman have been reserved.
+            {booking.status === 'CONFIRMED' ? (
+              <>Thank you, <strong className="text-white">{booking.customerName}</strong>. Your private suite and craftsman have been confirmed.</>
+            ) : booking.status === 'REJECTED' ? (
+              <>Sorry, <strong className="text-white">{booking.customerName}</strong>. The salon is unable to accept this slot. Please select another time.</>
+            ) : (
+              <>Thank you, <strong className="text-white">{booking.customerName}</strong>. Your booking request has been submitted to the Salon Master Suite. An authorized concierge is reviewing availability and will confirm your slot shortly.</>
+            )}
           </p>
         </div>
 
@@ -160,8 +194,14 @@ function BookingConfirmationContent() {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-gray-400">Booking Status:</span>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-[10px] uppercase">
-                {booking.status || 'CONFIRMED'}
+              <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase tracking-wider ${
+                booking.status === 'CONFIRMED'
+                  ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                  : booking.status === 'REJECTED' || booking.status === 'CANCELLED'
+                  ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                  : 'bg-amber-500/20 text-amber-400 border border-amber-500/30 animate-pulse'
+              }`}>
+                {booking.status === 'PENDING' ? '⏳ Awaiting Salon Confirmation' : booking.status || 'PENDING'}
               </span>
             </div>
           </div>

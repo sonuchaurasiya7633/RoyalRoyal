@@ -110,15 +110,20 @@ export async function PATCH(
       const activeRef = updated.bookingReference || updated.bookingId || id;
 
       // 1. Create persistent Customer Notification in MongoDB
-      if (NotificationModel && updated.userId && updated.userId !== 'guest-user') {
+      if (NotificationModel) {
         try {
+          const recipientId = updated.userId || updated.customerEmail || 'guest';
           await NotificationModel.create({
-            recipientId: updated.userId,
+            recipientId,
             recipientRole: 'CUSTOMER',
-            title: status ? `Appointment ${status}` : 'Booking Details Updated',
-            message: `Your booking ${activeRef} has been updated (${status || 'Details changed'}).`,
+            title: status === 'CONFIRMED' ? '🎉 Appointment Accepted & Confirmed!' : status === 'REJECTED' ? '❌ Booking Request Declined' : status ? `Appointment ${status}` : 'Booking Details Updated',
+            message: status === 'CONFIRMED'
+              ? `Your booking ${activeRef} for ${updated.date || updated.scheduledDate} at ${updated.time || updated.timeSlot} has been accepted and confirmed by the Salon Master.`
+              : status === 'REJECTED'
+              ? `Your booking request ${activeRef} was declined due to slot unavailability. Please pick another available time.`
+              : `Your booking ${activeRef} status is now: ${status || 'Updated'}.`,
             type: 'BOOKING',
-            link: `/appointments`,
+            link: `/booking-confirmation?ref=${activeRef}`,
             read: false,
           });
         } catch (e) {}
