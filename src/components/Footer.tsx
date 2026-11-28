@@ -25,11 +25,11 @@ export default function Footer() {
   const whatsappNum = site?.whatsappNumber ? site.whatsappNumber.replace(/[^0-9]/g, '') : '919876543210';
 
   return (
-    <footer id="contact" className="bg-[#09030A] light:bg-[#FAF2F6] border-t border-[#2C0F27] light:border-pink-200 text-[#F8FAFC]/70 light:text-slate-600 text-xs mt-36 scroll-mt-24 transition-colors">
-      <div className="max-w-7xl mx-auto px-6 sm:px-8 py-20 space-y-16">
+    <footer id="contact" className="bg-[#09030A] light:bg-[#FAF2F6] border-t border-[#2C0F27] light:border-pink-200 text-[#F8FAFC]/70 light:text-slate-600 text-xs mt-10 sm:mt-16 scroll-mt-24 transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 sm:py-14 space-y-10 sm:space-y-12">
         
         {/* Top Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10">
           
           {/* 1. Brand & Logo */}
           <div className="space-y-4">

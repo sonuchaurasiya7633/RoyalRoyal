@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
 import { ThemeProvider } from "@/context/ThemeContext";
@@ -12,6 +12,13 @@ import RitualCartDrawer from "@/components/RitualCartDrawer";
 import FloatingRitualBar from "@/components/FloatingRitualBar";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rohitroyalbridge.com';
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  themeColor: "#09030A",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -73,14 +80,14 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen flex flex-col bg-[#101010] text-[#F5F5F5] selection:bg-[#C6A66B]/30 selection:text-[#F5E6CC]">
+      <body className="min-h-screen flex flex-col bg-[#101010] text-[#F5F5F5] selection:bg-[#C6A66B]/30 selection:text-[#F5E6CC] overflow-x-hidden w-full relative">
         <ThemeProvider>
           <AppProvider>
             <CMSProvider>
               <ToastProvider>
                 <RitualCartProvider>
                   <Navbar />
-                  <main className="flex-grow">
+                  <main className="flex-grow w-full overflow-x-hidden pb-12 sm:pb-16 lg:pb-0">
                     {children}
                   </main>
                   <Footer />

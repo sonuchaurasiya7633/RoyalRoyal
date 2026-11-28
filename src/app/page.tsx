@@ -496,11 +496,13 @@ export default function HomePage() {
     : activeServices.filter(s => s.category.toLowerCase().includes(activeCategory.toLowerCase()));
 
   return (
-    <div className="relative">
+    <div className="relative w-full overflow-x-hidden">
 
       {/* Ambient background glows in Raspberry (#C2185B) & Pale Sky (#E0F2FE) */}
-      <div className="fixed top-20 left-10 w-[550px] h-[550px] bg-[#E0F2FE]/10 rounded-full blur-[140px] pointer-events-none animate-palesky-glow z-0" />
-      <div className="fixed top-96 right-10 w-[600px] h-[600px] bg-[#C2185B]/15 rounded-full blur-[160px] pointer-events-none animate-raspberry-glow z-0" />
+      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div className="absolute top-20 left-0 sm:left-10 w-[260px] sm:w-[420px] lg:w-[550px] h-[260px] sm:h-[420px] lg:h-[550px] bg-[#E0F2FE]/10 rounded-full blur-[90px] sm:blur-[140px] animate-palesky-glow" />
+        <div className="absolute top-96 right-0 sm:right-10 w-[280px] sm:w-[450px] lg:w-[600px] h-[280px] sm:h-[450px] lg:h-[600px] bg-[#C2185B]/15 rounded-full blur-[100px] sm:blur-[160px] animate-raspberry-glow" />
+      </div>
 
       {/* =========================================================
           1. HERO SECTION WITH INTERACTIVE GEOMETRIC CANVAS
@@ -757,8 +759,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Main Content Sections with Luxury Spacing */}
-      <div className="space-y-28 sm:space-y-36 relative mt-16 sm:mt-24">
+      {/* Main Content Sections with Balanced Luxury Spacing */}
+      <div className="space-y-12 sm:space-y-16 lg:space-y-20 relative mt-6 sm:mt-10">
 
 
       {/* =========================================================
@@ -1064,7 +1066,7 @@ export default function HomePage() {
       {/* =========================================================
           4. THE ROHITROYAL DISTINCTION & BRAND PILLARS
           ========================================================= */}
-      <section id="about" className="py-20 relative z-10">
+      <section id="about" className="py-6 sm:py-10 relative z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-16">
           
           <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-6">
@@ -1217,9 +1219,9 @@ export default function HomePage() {
       {/* =========================================================
           6. INTERACTIVE APPOINTMENT & WHATSAPP BOOKING
           ========================================================= */}
-      <section id="booking" className="max-w-5xl mx-auto px-4 sm:px-8 scroll-mt-28 relative z-10">
+      <section id="booking" className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 scroll-mt-28 relative z-10">
         
-        <div className="biz-glass-panel rounded-3xl p-8 sm:p-14 space-y-10 shadow-2xl relative overflow-hidden border border-[#C2185B]/35">
+        <div className="biz-glass-panel rounded-3xl p-4 sm:p-8 lg:p-12 space-y-8 sm:space-y-10 shadow-2xl relative overflow-hidden border border-[#C2185B]/35">
           
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <span className="text-[#E0F2FE] light:text-[#C2185B] text-[11px] font-bold tracking-[0.28em] uppercase">Immediate Suite Reservation</span>
