@@ -166,7 +166,7 @@ export default function RitualCartDrawer() {
             {itemCount > 0 && (
               <div className="p-6 border-t border-[#2C0F27] light:border-pink-100 bg-[#140817]/90 light:bg-slate-50 space-y-4">
                 {/* Time & Price Summary */}
-                <div className="space-y-2 text-xs">
+                <div className="space-y-2.5 text-xs">
                   <div className="flex items-center justify-between text-gray-300 light:text-slate-600">
                     <span className="flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-[#E0F2FE] light:text-[#C2185B]" />
@@ -176,17 +176,12 @@ export default function RitualCartDrawer() {
                   </div>
 
                   <div className="flex items-center justify-between text-gray-300 light:text-slate-600">
-                    <span>Total Service Value</span>
-                    <span className="font-bold text-white light:text-slate-900">{formatCurrencyINR(totalPrice)}</span>
+                    <span>Selected Services</span>
+                    <span className="font-bold text-white light:text-slate-900">{itemCount} items</span>
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-gray-400 light:text-slate-500 pt-1 border-t border-[#2C0F27] light:border-pink-100">
-                    <span>Token Advance (50% to reserve)</span>
-                    <span className="font-semibold text-emerald-400">{formatCurrencyINR(tokenDeposit)}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2 text-base font-bold text-white light:text-slate-900">
-                    <span className="font-serif">Total Due:</span>
+                  <div className="flex items-center justify-between pt-2 border-t border-[#2C0F27] light:border-pink-100 text-base font-bold text-white light:text-slate-900">
+                    <span className="font-serif">Total Amount:</span>
                     <span className="font-serif font-black text-2xl text-[#E0F2FE] light:text-[#C2185B]">
                       {formatCurrencyINR(totalPrice)}
                     </span>

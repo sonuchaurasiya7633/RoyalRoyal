@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 
 export default function HomePage() {
-  const { salons, createAppointment, currentUser, loginWithGoogleFirebase, loginCustomer } = useApp();
+  const { salons, createAppointment, currentUser, loginWithGoogleFirebase, loginCustomer, appointments } = useApp();
   const { site, heroes, cmsServices, gallery, testimonials: cmsTestimonials, faqs: cmsFaqs, freelancerProfiles } = useCMS();
   const ritualCart = useRitualCart();
   const toast = useToast();
@@ -42,7 +42,7 @@ export default function HomePage() {
   // 4. Interactive FAQ Accordion State
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
-  // 5. Booking Form State
+  // 5. Booking Form State (Streamlined: Pay After Service vs Pay Online)
   const [selectedService, setSelectedService] = useState('Precision Haircut & Style');
   const [servicePrice, setServicePrice] = useState(750);
   const [date, setDate] = useState(new Date(Date.now() + 86400000).toISOString().split('T')[0]);
@@ -50,14 +50,15 @@ export default function HomePage() {
   const [name, setName] = useState(currentUser?.name || '');
   const [phone, setPhone] = useState(currentUser?.phone || '');
   const [notes, setNotes] = useState('');
-  const [paymentOption, setPaymentOption] = useState<'TOKEN_ADVANCE' | 'FULL_ONLINE'>('TOKEN_ADVANCE');
+  const [paymentOption, setPaymentOption] = useState<'PAY_AT_SALON' | 'ONLINE_RAZORPAY'>('PAY_AT_SALON');
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [isBookingLoading, setIsBookingLoading] = useState(false);
   const [bookingConfirmed, setBookingConfirmed] = useState<any>(null);
 
-  const tokenAmount = Math.min(200, servicePrice);
-  const payableNow = paymentOption === 'TOKEN_ADVANCE' ? tokenAmount : servicePrice;
-  const balanceAtSalon = paymentOption === 'TOKEN_ADVANCE' ? Math.max(0, servicePrice - tokenAmount) : 0;
+  // Booked slots check for slot collision prevention
+  const bookedSlotsOnDate = appointments
+    .filter(apt => apt.date === date && ['PENDING', 'CONFIRMED', 'ASSIGNED', 'IN_PROGRESS'].includes(apt.status))
+    .map(apt => apt.timeSlot);
 
   const modernServices = [
     {
@@ -301,140 +302,175 @@ export default function HomePage() {
     );
   };
 
-  const executePaymentCheckout = async () => {
+  const executeBooking = async () => {
     setIsBookingLoading(true);
     const currentTotal = ritualCart.itemCount > 0 ? ritualCart.totalPrice : servicePrice;
-    const amountToCharge = paymentOption === 'TOKEN_ADVANCE' ? tokenAmount : currentTotal;
-    const currentServiceName = ritualCart.itemCount > 0 ? ritualCart.items.map(i => i.title).join(' + ') : selectedService;
+    const currentServiceName = ritualCart.itemCount > 0
+      ? ritualCart.items.map(i => i.title).join(' + ')
+      : selectedService;
 
-    try {
-      await launchRazorpayCheckout({
-        amount: amountToCharge,
-        customerName: name,
-        customerEmail: currentUser?.email || 'guest@rohitroyal.com',
-        customerPhone: phone,
-        salonName: primarySalon.name,
-        servicesDescription: paymentOption === 'TOKEN_ADVANCE'
-          ? `${currentServiceName} (Token Advance ₹${tokenAmount}, Balance ₹${balanceAtSalon} at salon)`
-          : `${currentServiceName} (Full Online Payment)`,
-        onSuccess: (paymentDetails) => {
-          const bookedServices = ritualCart.itemCount > 0
-            ? ritualCart.items.map(i => ({
-                serviceId: i.id,
-                name: i.title,
-                price: i.price,
-                durationMinutes: i.durationMinutes || 45
-              }))
-            : [{
-                serviceId: 'srv-selected',
-                name: selectedService,
-                price: servicePrice,
-                durationMinutes: 45
-              }];
+    const bookedServices = ritualCart.itemCount > 0
+      ? ritualCart.items.map(i => ({
+          serviceId: i.id,
+          name: i.title,
+          price: i.price,
+          durationMinutes: i.durationMinutes || 45
+        }))
+      : [{
+          serviceId: 'srv-selected',
+          name: selectedService,
+          price: servicePrice,
+          durationMinutes: 45
+        }];
 
-          const newApt = createAppointment({
-            salonId: primarySalon.id,
-            salonName: primarySalon.name,
-            salonAddress: primarySalon.address,
-            salonPhone: primarySalon.phone,
-            userId: currentUser?.id || 'guest-user',
+    // Conflict prevention: check if slot is already reserved
+    const isConflict = appointments.some(
+      apt => apt.date === date && apt.timeSlot === time && ['PENDING', 'CONFIRMED', 'ASSIGNED', 'IN_PROGRESS'].includes(apt.status)
+    );
+    if (isConflict) {
+      setIsBookingLoading(false);
+      toast.error('Slot Unavailable', `${time} on ${date} has just been reserved. Please pick another open slot.`);
+      return;
+    }
+
+    if (paymentOption === 'PAY_AT_SALON') {
+      // 1. Pay After Service (Confirm immediately with zero upfront payment)
+      try {
+        const newApt = createAppointment({
+          salonId: primarySalon.id,
+          salonName: primarySalon.name,
+          salonAddress: primarySalon.address,
+          salonPhone: primarySalon.phone,
+          userId: currentUser?.id || 'guest-user',
+          customerName: name,
+          customerEmail: currentUser?.email || 'guest@rohitroyal.com',
+          customerPhone: phone,
+          date,
+          timeSlot: time,
+          services: bookedServices,
+          totalAmount: currentTotal,
+          balanceDue: currentTotal,
+          status: 'CONFIRMED',
+          paymentStatus: 'PENDING',
+          paymentMethod: 'PAY_AT_SALON',
+          specialNotes: notes
+        });
+
+        // Clear cart
+        ritualCart.clearCart();
+
+        // Sync to MongoDB backend API
+        fetch('/api/bookings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
             customerName: name,
             customerEmail: currentUser?.email || 'guest@rohitroyal.com',
             customerPhone: phone,
+            serviceName: currentServiceName,
+            price: currentTotal,
             date,
-            timeSlot: time,
-            services: bookedServices,
-            totalAmount: currentTotal,
-            tokenAmount: paymentOption === 'TOKEN_ADVANCE' ? tokenAmount : 0,
-            balanceDue: balanceAtSalon,
-            status: 'CONFIRMED',
-            paymentStatus: paymentOption === 'TOKEN_ADVANCE' ? 'PARTIALLY_PAID' : 'PAID',
-            paymentMethod: paymentOption === 'TOKEN_ADVANCE' ? 'TOKEN_ADVANCE' : 'ONLINE_RAZORPAY',
-            razorpayOrderId: paymentDetails.razorpayOrderId,
-            razorpayPaymentId: paymentDetails.razorpayPaymentId,
-            specialNotes: notes
-          });
+            time,
+            stylist: 'Rohit Sharma (Master Artisan)',
+            paymentMethod: 'PAY_AT_SALON',
+            paymentStatus: 'PENDING',
+            customerNotes: notes || ''
+          })
+        }).catch(() => {});
 
-          // Clear ritual cart once successfully booked
-          ritualCart.clearCart();
-
-          // Sync with backend API to trigger real-time SSE event & continuous ringing bell chime
-          fetch('/api/bookings', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+        setIsBookingLoading(false);
+        setBookingConfirmed(newApt);
+        toast.success(
+          'Appointment Confirmed!',
+          `Booking ${newApt.appointmentNumber} secured. Pay ${formatCurrencyINR(currentTotal)} after your service at the salon desk.`
+        );
+      } catch (err) {
+        setIsBookingLoading(false);
+        toast.error('Booking Error', 'Could not complete your reservation. Please try again.');
+      }
+    } else {
+      // 2. Pay Online (100% digital payment via Razorpay)
+      try {
+        await launchRazorpayCheckout({
+          amount: currentTotal,
+          customerName: name,
+          customerEmail: currentUser?.email || 'guest@rohitroyal.com',
+          customerPhone: phone,
+          salonName: primarySalon.name,
+          servicesDescription: `${currentServiceName} (100% Online Payment)`,
+          onSuccess: (paymentDetails) => {
+            const newApt = createAppointment({
+              salonId: primarySalon.id,
+              salonName: primarySalon.name,
+              salonAddress: primarySalon.address,
+              salonPhone: primarySalon.phone,
+              userId: currentUser?.id || 'guest-user',
               customerName: name,
               customerEmail: currentUser?.email || 'guest@rohitroyal.com',
               customerPhone: phone,
-              serviceName: selectedService,
-              price: servicePrice,
-              tokenAmount: paymentOption === 'TOKEN_ADVANCE' ? tokenAmount : 0,
-              balanceDue: balanceAtSalon,
               date,
-              time,
-              stylist: 'Rohit Sharma (Master Artisan)',
-              paymentMethod: paymentOption === 'TOKEN_ADVANCE' ? 'TOKEN_ADVANCE' : 'ONLINE_RAZORPAY',
-              paymentStatus: paymentOption === 'TOKEN_ADVANCE' ? 'PARTIALLY_PAID' : 'PAID',
-              customerNotes: notes || ''
-            })
-          }).catch(() => {});
+              timeSlot: time,
+              services: bookedServices,
+              totalAmount: currentTotal,
+              balanceDue: 0,
+              status: 'CONFIRMED',
+              paymentStatus: 'PAID',
+              paymentMethod: 'ONLINE_RAZORPAY',
+              razorpayOrderId: paymentDetails.razorpayOrderId,
+              razorpayPaymentId: paymentDetails.razorpayPaymentId,
+              specialNotes: notes
+            });
 
-          setIsBookingLoading(false);
-          setBookingConfirmed(newApt);
-        },
-        onFailure: (err) => {
-          setIsBookingLoading(false);
-          console.error('Payment checkout failure:', err);
-          alert(err?.message || 'Razorpay checkout encountered an issue.');
-        }
-      });
-    } catch (err: any) {
-      setIsBookingLoading(false);
-      console.error('Failed to trigger Razorpay:', err);
-      alert('Could not start Razorpay payment. Please try again.');
+            ritualCart.clearCart();
+
+            fetch('/api/bookings', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                customerName: name,
+                customerEmail: currentUser?.email || 'guest@rohitroyal.com',
+                customerPhone: phone,
+                serviceName: currentServiceName,
+                price: currentTotal,
+                date,
+                time,
+                stylist: 'Rohit Sharma (Master Artisan)',
+                paymentMethod: 'ONLINE_RAZORPAY',
+                paymentStatus: 'PAID',
+                customerNotes: notes || ''
+              })
+            }).catch(() => {});
+
+            setIsBookingLoading(false);
+            setBookingConfirmed(newApt);
+            toast.success(
+              'Payment & Booking Confirmed!',
+              `Booking ${newApt.appointmentNumber} secured with 100% online payment.`
+            );
+          },
+          onFailure: (err) => {
+            setIsBookingLoading(false);
+            toast.error('Payment Interrupted', err?.message || 'Razorpay checkout encountered an issue.');
+          }
+        });
+      } catch (err: any) {
+        setIsBookingLoading(false);
+        toast.error('Gateway Error', 'Could not start Razorpay gateway. Please try again.');
+      }
     }
   };
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !phone) {
-      alert('Please enter your Name and Mobile Number.');
+    if (!name.trim() || !phone.trim()) {
+      toast.validation('Required Fields', 'Please enter your Full Name and Mobile Number.');
       return;
     }
-    // If user is not yet logged in, prompt sign in modal before proceeding to payment
-    if (!currentUser) {
-      setShowAuthModal(true);
+    if (bookedSlotsOnDate.includes(time)) {
+      toast.error('Slot Reserved', `${time} on ${date} is already booked. Please choose an available slot.`);
       return;
     }
-    executePaymentCheckout();
-  };
-
-  const handleWhatsAppBooking = () => {
-    let serviceText = `- Service: ${selectedService} (${formatCurrencyINR(servicePrice)})`;
-    if (ritualCart.itemCount > 0) {
-      const itemsList = ritualCart.items
-        .map((i, idx) => `  ${idx + 1}. ${i.title} (${formatCurrencyINR(i.price)} - ${i.durationMinutes}m)`)
-        .join('\n');
-      const depositVal = formatCurrencyINR(Math.round(ritualCart.totalPrice * 0.5));
-      serviceText = `- Selected Ritual Services:\n${itemsList}\n- Total Services: ${ritualCart.itemCount}\n- Total Duration: ${ritualCart.totalMinutes} mins\n- Total Package Price: ${formatCurrencyINR(ritualCart.totalPrice)}\n- 50% Token Deposit: ${depositVal}`;
-    }
-
-    const messageLines = [
-      'Hello RohitRoyal Saloon!',
-      '',
-      'I would like to book an appointment:',
-      serviceText,
-      `- Date: ${date || 'Earliest Available'}`,
-      `- Preferred Time: ${time || 'Open'}`,
-      `- Client Name: ${name || 'Valued Guest'}`,
-      `- Contact: ${phone || 'Not provided'}`,
-      `- Notes: ${notes || 'None'}`,
-      '',
-      'Please confirm my slot!'
-    ];
-
-    const text = encodeURIComponent(messageLines.join('\n'));
-    window.open(`https://wa.me/919876543210?text=${text}`, '_blank');
+    executeBooking();
   };
 
   // Filtered Services for Gallery/Menu
@@ -568,7 +604,8 @@ export default function HomePage() {
               </span>
             ) : (
               <>
-                <span className="text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]">Your Style. Your</span> <br />
+                <span className="text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]">Your Style. Your</span>{' '}
+                <br className="sm:hidden" />
                 <span className="text-amber-400 font-serif drop-shadow-[0_4px_20px_rgba(245,158,11,0.7)]" style={{ color: '#FBBF24' }}>
                   Identity.
                 </span>
@@ -1283,9 +1320,14 @@ export default function HomePage() {
                   onChange={(e) => setTime(e.target.value)}
                   className="w-full px-4 py-3 bg-[#180B1B] light:bg-white border border-[#2C0F27] light:border-pink-200 rounded-2xl text-white light:text-slate-900 focus:outline-none focus:border-[#C2185B] text-xs transition-all shadow-sm"
                 >
-                  {TIME_SLOTS.map(slot => (
-                    <option key={slot} value={slot}>{slot}</option>
-                  ))}
+                  {TIME_SLOTS.map((slot) => {
+                    const isBooked = bookedSlotsOnDate.includes(slot);
+                    return (
+                      <option key={slot} value={slot} disabled={isBooked}>
+                        {slot} {isBooked ? '— (Booked / Reserved)' : '— Available'}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
             </div>
@@ -1328,106 +1370,109 @@ export default function HomePage() {
               />
             </div>
 
-            {/* Payment Method Selector (Requirement 4: Token Advance vs Full Online) */}
+            {/* Payment Method Selector (2 Clean Options: Pay After Service vs Pay Online) */}
             <div className="space-y-3 pt-2">
               <label className="block text-gray-300 light:text-slate-700 font-bold text-xs uppercase tracking-wider">
-                Select Payment Mode
+                Select Payment Option
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 
-                {/* Option 1: Token Advance */}
+                {/* Option 1: Pay After Service */}
                 <div
-                  onClick={() => setPaymentOption('TOKEN_ADVANCE')}
+                  onClick={() => setPaymentOption('PAY_AT_SALON')}
                   className={`p-4 rounded-2xl border cursor-pointer transition-all relative ${
-                    paymentOption === 'TOKEN_ADVANCE'
-                      ? 'border-[#C2185B] bg-[#C2185B]/15 shadow-lg shadow-[#C2185B]/20'
+                    paymentOption === 'PAY_AT_SALON'
+                      ? 'border-[#C2185B] bg-[#C2185B]/15 shadow-lg shadow-[#C2185B]/20 scale-[1.01]'
                       : 'border-[#2C0F27] light:border-pink-200 bg-[#180B1B]/60 light:bg-slate-50 hover:border-[#C2185B]/50'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-bold text-xs text-white light:text-slate-900 flex items-center gap-1.5">
-                      <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${paymentOption === 'TOKEN_ADVANCE' ? 'border-[#C2185B] bg-[#C2185B]' : 'border-gray-500'}`}>
-                        {paymentOption === 'TOKEN_ADVANCE' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                    <span className="font-bold text-xs text-white light:text-slate-900 flex items-center gap-2">
+                      <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${paymentOption === 'PAY_AT_SALON' ? 'border-[#C2185B] bg-[#C2185B]' : 'border-gray-500'}`}>
+                        {paymentOption === 'PAY_AT_SALON' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                       </span>
-                      1. Token Advance
+                      1. Pay After Service
                     </span>
-                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[#E0F2FE]/20 text-[#E0F2FE] light:text-[#C2185B] border border-[#E0F2FE]/30">
-                      Pay ₹{tokenAmount} Now
+                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      Zero Upfront
                     </span>
                   </div>
                   <p className="text-[11px] text-gray-400 light:text-slate-600 leading-relaxed">
-                    Pay <strong className="text-white light:text-slate-900">₹{tokenAmount} advance token</strong> online to lock chair. Remaining <strong className="text-[#00D2FF] font-bold">₹{balanceAtSalon}</strong> paid at salon after service.
+                    Confirm your appointment chair now with <strong className="text-white light:text-slate-900">no advance payment</strong>. Pay via Cash, Card, or UPI at salon desk after your service.
                   </p>
                 </div>
 
-                {/* Option 2: Full Online Razorpay */}
+                {/* Option 2: Pay Online Razorpay */}
                 <div
-                  onClick={() => setPaymentOption('FULL_ONLINE')}
+                  onClick={() => setPaymentOption('ONLINE_RAZORPAY')}
                   className={`p-4 rounded-2xl border cursor-pointer transition-all relative ${
-                    paymentOption === 'FULL_ONLINE'
-                      ? 'border-[#00D2FF] bg-[#00D2FF]/10 shadow-lg shadow-[#00D2FF]/20'
+                    paymentOption === 'ONLINE_RAZORPAY'
+                      ? 'border-[#00D2FF] bg-[#00D2FF]/10 shadow-lg shadow-[#00D2FF]/20 scale-[1.01]'
                       : 'border-[#2C0F27] light:border-pink-200 bg-[#180B1B]/60 light:bg-slate-50 hover:border-[#00D2FF]/50'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-bold text-xs text-white light:text-slate-900 flex items-center gap-1.5">
-                      <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${paymentOption === 'FULL_ONLINE' ? 'border-[#00D2FF] bg-[#00D2FF]' : 'border-gray-500'}`}>
-                        {paymentOption === 'FULL_ONLINE' && <span className="w-1.5 h-1.5 rounded-full bg-black" />}
+                    <span className="font-bold text-xs text-white light:text-slate-900 flex items-center gap-2">
+                      <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${paymentOption === 'ONLINE_RAZORPAY' ? 'border-[#00D2FF] bg-[#00D2FF]' : 'border-gray-500'}`}>
+                        {paymentOption === 'ONLINE_RAZORPAY' && <span className="w-1.5 h-1.5 rounded-full bg-black" />}
                       </span>
-                      2. Full Online Payment
+                      2. Pay Online (Razorpay)
                     </span>
                     <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                      Razorpay 100%
+                      100% Digital
                     </span>
                   </div>
                   <p className="text-[11px] text-gray-400 light:text-slate-600 leading-relaxed">
-                    Pay full <strong className="text-white light:text-slate-900">₹{servicePrice}</strong> now online via UPI, Credit/Debit card, or Netbanking. Zero counter queue.
+                    Secure 100% online payment via UPI (Google Pay, PhonePe, Paytm), Cards, or NetBanking. Zero waiting time at reception.
                   </p>
                 </div>
 
               </div>
 
-              {/* Live Payment Summary Card */}
+              {/* Live Booking Summary Strip */}
               <div className="p-3.5 rounded-2xl bg-[#0e0710] light:bg-pink-50/70 border border-[#2C0F27] light:border-pink-200 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div>
-                  <span className="text-gray-400 light:text-slate-500 block text-[10px]">Total Treatment Bill</span>
-                  <span className="font-extrabold text-white light:text-slate-900 font-mono text-sm">{formatCurrencyINR(servicePrice)}</span>
+                  <span className="text-gray-400 light:text-slate-500 block text-[10px]">Total Service Investment</span>
+                  <span className="font-extrabold text-white light:text-slate-900 font-mono text-base">
+                    {formatCurrencyINR(ritualCart.itemCount > 0 ? ritualCart.totalPrice : servicePrice)}
+                  </span>
                 </div>
                 <div>
-                  <span className="text-[#00D2FF] block text-[10px] font-bold">Online Due Now</span>
-                  <span className="font-extrabold text-[#00D2FF] font-mono text-sm">{formatCurrencyINR(payableNow)}</span>
+                  <span className="text-gray-400 light:text-slate-500 block text-[10px]">Payment Mode</span>
+                  <span className={`font-bold text-xs ${paymentOption === 'ONLINE_RAZORPAY' ? 'text-[#00D2FF]' : 'text-amber-400'}`}>
+                    {paymentOption === 'ONLINE_RAZORPAY' ? 'Full Online (Razorpay)' : 'Pay at Salon Desk'}
+                  </span>
                 </div>
                 <div>
-                  <span className="text-amber-400 block text-[10px] font-bold">Balance at Salon Desk</span>
-                  <span className="font-extrabold text-amber-400 font-mono text-sm">{formatCurrencyINR(balanceAtSalon)}</span>
+                  <span className="text-gray-400 light:text-slate-500 block text-[10px]">Chair Status</span>
+                  <span className="font-bold text-emerald-400 text-xs">Reserved Exclusively</span>
                 </div>
               </div>
             </div>
 
-            {/* Dual CTAs: Online Booking + WhatsApp Quick Book */}
-            <div className="flex flex-col sm:flex-row gap-4 pt-2">
+            {/* Single Streamlined Primary Booking CTA */}
+            <div className="pt-2">
               <button
                 type="submit"
                 disabled={isBookingLoading}
-                className="flex-1 py-4 rounded-full bg-gradient-to-r from-[#E91E63] via-[#C2185B] to-[#880E4F] border border-[#E0F2FE]/40 text-white font-extrabold text-xs uppercase tracking-[0.16em] transition-all duration-300 shadow-xl hover:shadow-[0_0_35px_rgba(194,24,91,0.5)] hover:scale-[1.02] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-4 rounded-full bg-gradient-to-r from-[#E91E63] via-[#C2185B] to-[#880E4F] border border-[#E0F2FE]/40 text-white font-extrabold text-xs uppercase tracking-[0.16em] transition-all duration-300 shadow-xl hover:shadow-[0_0_35px_rgba(194,24,91,0.5)] hover:scale-[1.01] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <span>
-                  {isBookingLoading
-                    ? 'Connecting Razorpay Gateway...'
-                    : paymentOption === 'TOKEN_ADVANCE'
-                    ? `Pay Token (₹${tokenAmount}) & Lock Chair`
-                    : `Pay Full (₹${servicePrice}) & Lock Chair`}
-                </span>
-                <ArrowRight className="w-4 h-4 stroke-[2.5]" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleWhatsAppBooking}
-                className="px-8 py-4 rounded-full bg-[#25D366] hover:bg-[#20ba59] text-black font-extrabold text-xs uppercase tracking-[0.14em] transition-all flex items-center justify-center gap-2 shadow-xl hover:scale-[1.02]"
-              >
-                <MessageCircle className="w-4 h-4 fill-black stroke-black" />
-                <span>Book via WhatsApp</span>
+                {isBookingLoading ? (
+                  <div className="flex items-center gap-2">
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>Securing Your Chair...</span>
+                  </div>
+                ) : paymentOption === 'PAY_AT_SALON' ? (
+                  <>
+                    <span>Confirm Booking (Pay After Service)</span>
+                    <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                  </>
+                ) : (
+                  <>
+                    <span>Pay {formatCurrencyINR(ritualCart.itemCount > 0 ? ritualCart.totalPrice : servicePrice)} Online & Confirm</span>
+                    <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                  </>
+                )}
               </button>
             </div>
 
@@ -1491,11 +1536,11 @@ export default function HomePage() {
           ========================================================= */}
       {bookingConfirmed && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in">
-          <div className="biz-glass-panel rounded-3xl p-8 max-w-md w-full space-y-5 text-center shadow-2xl border border-[#C2185B]">
+          <div className="biz-glass-panel rounded-3xl p-6 sm:p-8 max-w-md w-full space-y-5 text-center shadow-2xl border border-[#C2185B]">
             
-            {/* Live Hypotrochoid Celebration Animation */}
-            <div className="relative w-32 h-32 mx-auto flex items-center justify-center">
-              <HypotrochoidAnimation variant="compact" size={128} speed={0.024} />
+            {/* Live Celebration Animation */}
+            <div className="relative w-28 h-28 mx-auto flex items-center justify-center">
+              <HypotrochoidAnimation variant="compact" size={112} speed={0.024} />
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div className="w-12 h-12 rounded-full bg-[#C2185B] flex items-center justify-center text-white shadow-lg shadow-[#C2185B]/50">
                   <Check className="w-6 h-6 stroke-[3]" />
@@ -1504,53 +1549,55 @@ export default function HomePage() {
             </div>
 
             <div>
-              <span className="text-[10px] text-[#E0F2FE] light:text-[#C2185B] font-bold uppercase tracking-widest block">Booking Reserved</span>
-              <h3 className="text-2xl font-serif font-bold text-white light:text-slate-900 mt-1">Chair Locked For You</h3>
-              <p className="text-xs text-gray-300 light:text-slate-600 mt-2">
-                Booking Reference: <strong className="text-[#E0F2FE] light:text-[#C2185B] font-mono font-bold">{bookingConfirmed.appointmentNumber}</strong>
+              <span className="text-[10px] text-[#E0F2FE] light:text-[#C2185B] font-bold uppercase tracking-widest block">
+                Appointment Confirmed
+              </span>
+              <h3 className="text-2xl font-serif font-bold text-white light:text-slate-900 mt-1">
+                Your Chair is Secured
+              </h3>
+              <p className="text-xs text-gray-300 light:text-slate-600 mt-1.5">
+                Booking Reference: <strong className="text-[#E0F2FE] light:text-[#C2185B] font-mono font-bold text-sm">{bookingConfirmed.appointmentNumber}</strong>
               </p>
             </div>
 
-            <div className="bg-[#180B1B] light:bg-slate-50 p-4 rounded-2xl border border-[#2C0F27] light:border-slate-200 text-xs text-left space-y-2">
+            <div className="bg-[#180B1B] light:bg-slate-50 p-4 rounded-2xl border border-[#2C0F27] light:border-slate-200 text-xs text-left space-y-2.5">
               <div className="flex justify-between text-gray-300 light:text-slate-600">
                 <span>Treatment:</span>
-                <span className="font-semibold text-white light:text-slate-900">{selectedService}</span>
+                <span className="font-semibold text-white light:text-slate-900 text-right max-w-[200px] truncate">
+                  {bookingConfirmed.services?.map((s: any) => s.name).join(' + ') || selectedService}
+                </span>
               </div>
               <div className="flex justify-between text-gray-300 light:text-slate-600">
-                <span>Date & Hour:</span>
-                <span className="font-semibold text-[#E0F2FE] light:text-[#C2185B]">{date} at {time}</span>
+                <span>Date & Time:</span>
+                <span className="font-semibold text-[#E0F2FE] light:text-[#C2185B]">{bookingConfirmed.date} at {bookingConfirmed.timeSlot}</span>
               </div>
               <div className="flex justify-between text-gray-300 light:text-slate-600">
                 <span>Payment Mode:</span>
                 <span className="font-semibold text-emerald-400">
-                  {bookingConfirmed.paymentMethod === 'TOKEN_ADVANCE' ? 'Token Advance' : 'Full Online (Razorpay)'}
+                  {bookingConfirmed.paymentMethod === 'ONLINE_RAZORPAY' ? 'Paid Online (Razorpay 100%)' : 'Pay After Service (Salon Desk)'}
                 </span>
               </div>
-              <div className="flex justify-between text-gray-300 light:text-slate-600">
-                <span>Online Paid:</span>
-                <span className="font-semibold text-[#00D2FF]">
-                  {formatCurrencyINR(bookingConfirmed.paymentMethod === 'TOKEN_ADVANCE' ? bookingConfirmed.tokenAmount || tokenAmount : bookingConfirmed.totalAmount)}
+              <div className="flex justify-between text-gray-300 light:text-slate-600 pt-1.5 border-t border-[#2C0F27] light:border-slate-200">
+                <span className="font-bold text-white light:text-slate-900">Total Amount:</span>
+                <span className="font-black text-[#C2185B] font-mono text-base">
+                  {formatCurrencyINR(bookingConfirmed.totalAmount)}
                 </span>
               </div>
-              {bookingConfirmed.paymentMethod === 'TOKEN_ADVANCE' && (
-                <div className="flex justify-between text-amber-400 font-bold border-t border-[#2C0F27] pt-1.5">
-                  <span>Balance Due at Salon:</span>
-                  <span>{formatCurrencyINR(bookingConfirmed.balanceDue ?? balanceAtSalon)}</span>
-                </div>
-              )}
             </div>
 
-            <div className="flex gap-3">
-              <button
-                onClick={handleWhatsAppBooking}
-                className="flex-1 py-3 rounded-full bg-[#25D366] text-black font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md"
-              >
-                <MessageCircle className="w-4 h-4 fill-black stroke-black" />
-                <span>Send to WhatsApp</span>
-              </button>
-              <button
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <Link
+                href="/appointments"
                 onClick={() => setBookingConfirmed(null)}
-                className="px-5 py-3 rounded-full biz-glass-panel text-white light:text-slate-900 text-xs font-semibold hover:border-[#E0F2FE] light:hover:border-[#C2185B]"
+                className="py-3 px-4 rounded-full bg-gradient-to-r from-[#E91E63] via-[#C2185B] to-[#880E4F] text-white font-bold text-xs uppercase tracking-wider text-center shadow-md flex items-center justify-center gap-1.5 hover:scale-[1.02] transition-all"
+              >
+                <span>My Bookings</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setBookingConfirmed(null)}
+                className="py-3 px-4 rounded-full biz-glass-panel text-white light:text-slate-900 text-xs font-semibold hover:border-[#E0F2FE] light:hover:border-[#C2185B] transition-all"
               >
                 Done
               </button>
@@ -1587,7 +1634,7 @@ export default function HomePage() {
                   const ok = await loginWithGoogleFirebase();
                   if (ok) {
                     setShowAuthModal(false);
-                    executePaymentCheckout();
+                    executeBooking();
                   }
                 }}
                 className="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-neutral-100 text-black font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-3 transition-all shadow-md"
@@ -1605,7 +1652,7 @@ export default function HomePage() {
                 type="button"
                 onClick={() => {
                   setShowAuthModal(false);
-                  executePaymentCheckout();
+                  executeBooking();
                 }}
                 className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#E91E63] via-[#C2185B] to-[#880E4F] text-white font-extrabold text-xs uppercase tracking-wider transition-all shadow-md hover:opacity-95"
               >

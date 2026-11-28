@@ -52,9 +52,9 @@ export function RitualCartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
+      if (stored !== null) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           setItems(parsed);
           setIsHydrated(true);
           return;
@@ -62,8 +62,8 @@ export function RitualCartProvider({ children }: { children: ReactNode }) {
       }
     } catch (e) {}
 
-    // Default to initial starter service if nothing stored
-    setItems([DEFAULT_INITIAL_ITEM]);
+    // First time visitor starts with empty cart
+    setItems([]);
     setIsHydrated(true);
   }, []);
 
@@ -78,31 +78,49 @@ export function RitualCartProvider({ children }: { children: ReactNode }) {
   const addItem = useCallback((item: RitualCartItem) => {
     setItems((prev) => {
       if (prev.some((i) => i.id === item.id)) return prev;
-      return [...prev, item];
+      const updated = [...prev, item];
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
     });
   }, []);
 
   const removeItem = useCallback((id: string) => {
-    setItems((prev) => prev.filter((i) => i.id !== id));
+    setItems((prev) => {
+      const updated = prev.filter((i) => i.id !== id);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
   }, []);
 
   const toggleItem = useCallback((item: RitualCartItem): boolean => {
     let added = false;
     setItems((prev) => {
       const exists = prev.some((i) => i.id === item.id);
+      let updated: RitualCartItem[];
       if (exists) {
+        updated = prev.filter((i) => i.id !== item.id);
         added = false;
-        return prev.filter((i) => i.id !== item.id);
       } else {
+        updated = [...prev, item];
         added = true;
-        return [...prev, item];
       }
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
     });
     return added;
   }, []);
 
   const clearCart = useCallback(() => {
     setItems([]);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+    } catch (e) {}
   }, []);
 
   const isInCart = useCallback((id: string) => {
