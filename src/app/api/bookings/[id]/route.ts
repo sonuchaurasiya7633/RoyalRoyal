@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
-import { BookingModel } from '@/models';
+import { BookingModel, NotificationModel } from '@/models';
 import { realtimeBus } from '@/lib/realtime';
+import { sendStaffPushNotification } from '@/lib/firebaseAdmin';
 
 export async function GET(
   req: NextRequest,
@@ -12,25 +13,17 @@ export async function GET(
     await connectDB();
 
     if (BookingModel) {
-      const booking = await BookingModel.findOne({ $or: [{ _id: id }, { bookingId: id }] });
+      const booking = await BookingModel.findOne({
+        $or: [{ _id: id.match(/^[0-9a-fA-F]{24}$/) ? id : null }, { bookingReference: id }, { bookingId: id }]
+      }).lean();
+
       if (!booking) {
         return NextResponse.json({ error: 'Booking not found' }, { status: 404 });
       }
       return NextResponse.json({ success: true, booking });
     }
 
-    return NextResponse.json({
-      success: true,
-      booking: {
-        id,
-        bookingId: id,
-        customerName: 'Demo Client',
-        serviceName: 'Royal Fade Haircut',
-        date: '2024-11-25',
-        time: '04:00 PM',
-        status: 'CONFIRMED'
-      }
-    });
+    return NextResponse.json({ error: 'Database model not initialized' }, { status: 500 });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 });
   }
@@ -43,30 +36,105 @@ export async function PATCH(
   try {
     const { id } = await params;
     const body = await req.json();
-    const { status, stylist } = body;
+    const {
+      status,
+      paymentStatus,
+      stylist,
+      assignedStaffName,
+      assignedStaffId,
+      extendedMinutes,
+      isViewedByAdmin,
+      scheduledDate,
+      date,
+      timeSlot,
+      time,
+      note,
+      performedBy = 'ADMIN'
+    } = body;
 
     await connectDB();
 
     if (BookingModel) {
+      const updateData: any = {};
+
+      if (status) {
+        updateData.status = status;
+        updateData.bookingStatus = status;
+      }
+      if (paymentStatus) {
+        updateData.paymentStatus = paymentStatus;
+      }
+      if (stylist || assignedStaffName) {
+        updateData.stylist = stylist || assignedStaffName;
+        updateData.assignedStaffName = assignedStaffName || stylist;
+      }
+      if (assignedStaffId) {
+        updateData.assignedStaffId = assignedStaffId;
+      }
+      if (extendedMinutes !== undefined) {
+        updateData.$inc = { extendedMinutes: Number(extendedMinutes) };
+      }
+      if (isViewedByAdmin !== undefined) {
+        updateData.isViewedByAdmin = Boolean(isViewedByAdmin);
+      }
+      if (scheduledDate || date) {
+        updateData.scheduledDate = scheduledDate || date;
+        updateData.date = scheduledDate || date;
+      }
+      if (timeSlot || time) {
+        updateData.timeSlot = timeSlot || time;
+        updateData.time = timeSlot || time;
+      }
+
+      // Add timeline event
+      const timelineEntry = {
+        status: status || 'UPDATED',
+        timestamp: new Date(),
+        note: note || (status ? `Status changed to ${status}` : 'Booking updated by admin'),
+        performedBy
+      };
+
       const updated = await BookingModel.findOneAndUpdate(
-        { $or: [{ _id: id }, { bookingId: id }] },
-        { ...(status && { status }), ...(stylist && { stylist }) },
+        { $or: [{ _id: id.match(/^[0-9a-fA-F]{24}$/) ? id : null }, { bookingReference: id }, { bookingId: id }] },
+        {
+          ...updateData,
+          $push: { timeline: timelineEntry }
+        },
         { new: true }
       );
 
-      if (updated && status) {
-        realtimeBus.emitBookingUpdate(updated.bookingId || id, status);
+      if (!updated) {
+        return NextResponse.json({ error: 'Booking not found for update' }, { status: 404 });
       }
+
+      const activeRef = updated.bookingReference || updated.bookingId || id;
+
+      // 1. Create persistent Customer Notification in MongoDB
+      if (NotificationModel && updated.userId && updated.userId !== 'guest-user') {
+        try {
+          await NotificationModel.create({
+            recipientId: updated.userId,
+            recipientRole: 'CUSTOMER',
+            title: status ? `Appointment ${status}` : 'Booking Details Updated',
+            message: `Your booking ${activeRef} has been updated (${status || 'Details changed'}).`,
+            type: 'BOOKING',
+            link: `/appointments`,
+            read: false,
+          });
+        } catch (e) {}
+      }
+
+      // 2. Broadcast real-time SSE event
+      realtimeBus.emitBookingUpdate(activeRef, status || 'BOOKING_UPDATED', {
+        booking: updated
+      });
 
       return NextResponse.json({ success: true, booking: updated });
     }
 
-    if (status) {
-      realtimeBus.emitBookingUpdate(id, status);
-    }
-
-    return NextResponse.json({ success: true, booking: { id, status, stylist } });
+    return NextResponse.json({ error: 'Database model not initialized' }, { status: 500 });
   } catch (error: any) {
+    console.error('Error updating booking:', error);
     return NextResponse.json({ error: error.message || 'Server error' }, { status: 500 });
   }
 }

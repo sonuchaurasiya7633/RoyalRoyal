@@ -53,6 +53,14 @@ class RealtimeEventBus {
     this.broadcast('BOOKING_STATUS_CHANGE', payload);
   }
 
+  emitNotification(dataOrTarget: any, data?: any) {
+    if (data !== undefined) {
+      this.broadcast('NOTIFICATION', data, dataOrTarget);
+    } else {
+      this.broadcast('NOTIFICATION', dataOrTarget);
+    }
+  }
+
   emitCMSUpdate(key: string, data?: any, action: string = 'CMS_CONTENT_UPDATED') {
     const payload = {
       type: 'CMS_CONTENT_UPDATED',

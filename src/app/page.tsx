@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '@/context/AppContext';
 import { useCMS } from '@/context/CMSContext';
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 
 export default function HomePage() {
+  const router = useRouter();
   const { salons, createAppointment, currentUser, loginWithGoogleFirebase, loginCustomer, appointments } = useApp();
   const { site, heroes, cmsServices, gallery, testimonials: cmsTestimonials, faqs: cmsFaqs, freelancerProfiles } = useCMS();
   const ritualCart = useRitualCart();
@@ -384,6 +386,9 @@ export default function HomePage() {
           'Appointment Confirmed!',
           `Booking ${newApt.appointmentNumber} secured. Pay ${formatCurrencyINR(currentTotal)} after your service at the salon desk.`
         );
+        setTimeout(() => {
+          router.push(`/booking-confirmation?ref=${newApt.appointmentNumber}`);
+        }, 1500);
       } catch (err) {
         setIsBookingLoading(false);
         toast.error('Booking Error', 'Could not complete your reservation. Please try again.');
@@ -450,6 +455,9 @@ export default function HomePage() {
               'Payment & Booking Confirmed!',
               `Booking ${newApt.appointmentNumber} secured with 100% online payment.`
             );
+            setTimeout(() => {
+              router.push(`/booking-confirmation?ref=${newApt.appointmentNumber}`);
+            }, 1500);
           },
           onFailure: (err) => {
             setIsBookingLoading(false);
@@ -1593,6 +1601,15 @@ export default function HomePage() {
                 </span>
               </div>
             </div>
+
+            <Link
+              href={`/booking-confirmation?ref=${bookingConfirmed.appointmentNumber}`}
+              onClick={() => setBookingConfirmed(null)}
+              className="w-full py-3 px-4 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-black font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all"
+            >
+              <span>View Official Receipt & Confirmation</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
 
             <div className="grid grid-cols-2 gap-3 pt-1">
               <Link

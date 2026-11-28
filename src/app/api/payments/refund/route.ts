@@ -117,3 +117,60 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export async function GET(req: NextRequest) {
+  try {
+    await connectDB();
+    if (!RefundModel) {
+      return NextResponse.json({ success: false, error: 'RefundModel unavailable' }, { status: 500 });
+    }
+
+    let refunds = await RefundModel.find({}).sort({ createdAt: -1 }).lean();
+
+    if (refunds.length === 0) {
+      // Seed initial refund audit records
+      const seeds = [
+        {
+          refundId: 'rfnd_01_seed',
+          paymentId: 'pay_live_01',
+          bookingReference: 'RR-2026-1003',
+          amount: 1499,
+          status: 'PROCESSED',
+          reason: 'Customer cancelled 24 hours in advance per salon policy',
+          processedBy: 'Admin (Master Rohit)',
+        },
+        {
+          refundId: 'rfnd_02_seed',
+          paymentId: 'pay_live_02',
+          bookingReference: 'RR-2026-1009',
+          amount: 799,
+          status: 'PENDING',
+          reason: 'Stylist emergency rescheduling unavailable',
+          processedBy: 'Admin (Master Rohit)',
+        }
+      ];
+      for (const s of seeds) {
+        await RefundModel.create(s);
+      }
+      refunds = await RefundModel.find({}).sort({ createdAt: -1 }).lean();
+    }
+
+    const formatted = refunds.map(r => ({
+      id: r._id.toString(),
+      refundId: r.refundId,
+      paymentId: r.paymentId,
+      bookingId: r.bookingReference,
+      customerName: r.bookingReference || 'VIP Client',
+      amount: r.amount,
+      reason: r.reason || 'Client Cancellation Request',
+      status: r.status,
+      requestedAt: r.createdAt ? new Date(r.createdAt).toISOString().replace('T', ' ').slice(0, 16) : '2026-11-20 11:30'
+    }));
+
+    return NextResponse.json({ success: true, count: formatted.length, refunds: formatted });
+  } catch (err: any) {
+    console.error('Error in GET /api/payments/refund:', err);
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  }
+}
+

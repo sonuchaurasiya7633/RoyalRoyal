@@ -1,50 +1,65 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useApp } from '@/context/AppContext';
+import { useToast } from '@/context/ToastContext';
 import { 
   Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, 
-  User, Scissors, Plus, CheckCircle2, AlertCircle, Filter
+  User, Scissors, Plus, CheckCircle2, AlertCircle, Filter, RefreshCw
 } from 'lucide-react';
 import { OPERATIONAL_TIME_SLOTS } from '@/lib/bookingEngine';
-
-interface CalendarAppointment {
-  id: string;
-  customerName: string;
-  service: string;
-  stylist: string;
-  time: string;
-  date: string;
-  status: 'CONFIRMED' | 'IN_SERVICE' | 'CHECKED_IN' | 'COMPLETED' | 'PENDING';
-}
+import { formatCurrencyINR } from '@/lib/utils';
+import { Appointment } from '@/types';
 
 export default function CMSCalendarPage() {
+  const { appointments, updateAppointmentStatus } = useApp();
+  const toast = useToast();
+
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
-  const [viewMode, setViewMode] = useState<'day' | 'week'>('day');
   const [stylistFilter, setStylistFilter] = useState('ALL');
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  const appointments: CalendarAppointment[] = [
-    { id: 'BK-1001', customerName: 'Amit Verma', service: 'Royal Fade Haircut', stylist: 'Rohit Sharma', time: '10:00 AM', date: selectedDate, status: 'CONFIRMED' },
-    { id: 'BK-1002', customerName: 'Rajesh Kumar', service: 'Signature Beard Sculpting', stylist: 'Vikram Singh', time: '11:30 AM', date: selectedDate, status: 'CHECKED_IN' },
-    { id: 'BK-1003', customerName: 'Sunil Mehta', service: 'Executive Hair Wash & Spa', stylist: 'Rahul Sharma', time: '02:00 PM', date: selectedDate, status: 'IN_SERVICE' },
-    { id: 'BK-1004', customerName: 'Kunal Kapoor', service: 'Charcoal Facial & Shave', stylist: 'Rohit Sharma', time: '04:30 PM', date: selectedDate, status: 'CONFIRMED' },
-  ];
+  // Map live appointments for selected date
+  const dateAppointments = appointments.filter(a => a.date === selectedDate);
 
-  const filteredAppointments = appointments.filter(a => 
-    stylistFilter === 'ALL' || a.stylist === stylistFilter
-  );
+  const filteredAppointments = dateAppointments.filter(a => {
+    if (stylistFilter === 'ALL') return true;
+    const stylist = a.stylistName || 'Rohit Sharma (Master Artisan)';
+    return stylist.toLowerCase().includes(stylistFilter.toLowerCase());
+  });
 
-  const getStatusBadge = (status: CalendarAppointment['status']) => {
+  const handleStatusChange = async (aptId: string, newStatus: Appointment['status']) => {
+    setUpdatingId(aptId);
+    try {
+      updateAppointmentStatus(aptId, newStatus);
+      await fetch(`/api/bookings/${aptId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus })
+      });
+      toast.success('Calendar Updated', `Appointment marked ${newStatus}`);
+    } catch {
+      toast.error('Update Failed', 'Could not update status.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const getStatusBadge = (status: Appointment['status']) => {
     switch (status) {
       case 'CONFIRMED':
-        return 'bg-blue-500/20 text-blue-400 border-blue-500/30';
+        return 'bg-blue-500/15 text-blue-400 border-blue-500/30';
       case 'CHECKED_IN':
-        return 'bg-amber-500/20 text-amber-400 border-amber-500/30';
-      case 'IN_SERVICE':
-        return 'bg-purple-500/20 text-purple-400 border-purple-500/30';
+        return 'bg-purple-500/15 text-purple-400 border-purple-500/30';
+      case 'IN_PROGRESS':
+        return 'bg-amber-500/15 text-amber-400 border-amber-500/30';
       case 'COMPLETED':
-        return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30';
+        return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+      case 'CANCELLED':
+      case 'REJECTED':
+        return 'bg-rose-500/15 text-rose-400 border-rose-500/30';
       default:
-        return 'bg-neutral-800 text-neutral-400';
+        return 'bg-neutral-800 text-neutral-400 border-neutral-700';
     }
   };
 
@@ -54,14 +69,14 @@ export default function CMSCalendarPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#161616] p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
         <div>
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white flex items-center gap-2">
-            <CalendarIcon className="w-6 h-6 text-amber-500" /> Operational Appointment Calendar
+            <CalendarIcon className="w-6 h-6 text-amber-500" /> Operational Chair Calendar
           </h1>
           <p className="text-neutral-500 text-sm mt-1">
-            Real-time visual chair schedule, stylist allocations, and in-service progress
+            Real-time visual schedule, stylist assignments, and in-salon chair turnover
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <input
             type="date"
             value={selectedDate}
@@ -74,19 +89,29 @@ export default function CMSCalendarPage() {
             onChange={(e) => setStylistFilter(e.target.value)}
             className="px-3.5 py-2 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl text-xs font-semibold text-neutral-900 dark:text-white focus:outline-none focus:border-amber-500"
           >
-            <option value="ALL">All Stylists</option>
+            <option value="ALL">All Stylists ({dateAppointments.length} bookings)</option>
             <option value="Rohit Sharma">Rohit Sharma (Master Artisan)</option>
             <option value="Vikram Singh">Vikram Singh</option>
             <option value="Rahul Sharma">Rahul Sharma</option>
+            <option value="Amit Saxena">Amit Saxena</option>
           </select>
         </div>
       </div>
 
       {/* Timeline Schedule Grid */}
       <div className="bg-white dark:bg-[#161616] rounded-2xl border border-neutral-200 dark:border-neutral-800 p-6 shadow-sm">
+        <div className="flex items-center justify-between mb-4 pb-3 border-b border-neutral-100 dark:border-neutral-800">
+          <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
+            Schedule for {new Date(selectedDate).toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+          </span>
+          <span className="text-xs font-mono font-bold text-amber-500">
+            {filteredAppointments.length} Active Slots Reserved
+          </span>
+        </div>
+
         <div className="space-y-3">
           {OPERATIONAL_TIME_SLOTS.map((slot) => {
-            const booked = filteredAppointments.filter(a => a.time === slot);
+            const booked = filteredAppointments.filter(a => a.timeSlot === slot);
 
             return (
               <div
@@ -105,20 +130,54 @@ export default function CMSCalendarPage() {
                     booked.map((b) => (
                       <div
                         key={b.id}
-                        className={`px-4 py-2.5 rounded-xl border text-xs flex items-center gap-3 shadow-sm ${getStatusBadge(b.status)}`}
+                        className={`px-4 py-2.5 rounded-xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm min-w-[280px] max-w-md ${getStatusBadge(b.status)}`}
                       >
                         <div>
                           <div className="font-bold flex items-center gap-2">
                             <span>{b.customerName}</span>
-                            <span className="font-mono text-[10px] opacity-75">{b.id}</span>
+                            <span className="font-mono text-[10px] opacity-75">{b.appointmentNumber}</span>
                           </div>
                           <div className="text-[11px] opacity-80 mt-0.5">
-                            {b.service} • <span className="font-semibold">{b.stylist}</span>
+                            {b.services.map(s => s.name).join(' + ')} • <span className="font-semibold">{b.stylistName || 'Rohit Sharma'}</span>
+                          </div>
+                          <div className="text-[10px] opacity-75 font-mono mt-0.5">
+                            {formatCurrencyINR(b.totalAmount)} • {b.paymentMethod === 'ONLINE_RAZORPAY' ? 'Paid Online' : 'Pay at Desk'}
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-black/40">
-                          {b.status.replace('_', ' ')}
-                        </span>
+
+                        {/* Fast Status Action Pill */}
+                        <div className="flex items-center gap-1.5 self-end sm:self-center">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-black/40">
+                            {b.status}
+                          </span>
+                          {b.status === 'CONFIRMED' && (
+                            <button
+                              disabled={updatingId === b.id}
+                              onClick={() => handleStatusChange(b.id, 'CHECKED_IN')}
+                              className="px-2 py-1 rounded bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-bold transition-all"
+                            >
+                              Check In
+                            </button>
+                          )}
+                          {b.status === 'CHECKED_IN' && (
+                            <button
+                              disabled={updatingId === b.id}
+                              onClick={() => handleStatusChange(b.id, 'IN_PROGRESS')}
+                              className="px-2 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-bold transition-all"
+                            >
+                              Start
+                            </button>
+                          )}
+                          {b.status === 'IN_PROGRESS' && (
+                            <button
+                              disabled={updatingId === b.id}
+                              onClick={() => handleStatusChange(b.id, 'COMPLETED')}
+                              className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition-all"
+                            >
+                              Finish
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))
                   ) : (

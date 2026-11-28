@@ -78,7 +78,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
 
-  // Sync to local storage on client
+  // Sync to local storage on client & hydrate from MongoDB APIs
   useEffect(() => {
     const savedCustomer = localStorage.getItem('rr_customer_session');
     if (savedCustomer) {
@@ -105,6 +105,101 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (savedNotifs) {
       try { setNotifications(JSON.parse(savedNotifs)); } catch(e){}
     }
+
+    // Hydrate Live Bookings from MongoDB
+    const fetchLiveBookings = async () => {
+      try {
+        const res = await fetch('/api/bookings');
+        const data = await res.json();
+        if (data.success && Array.isArray(data.bookings) && data.bookings.length > 0) {
+          const mapped: Appointment[] = data.bookings.map((b: any) => ({
+            id: b._id || b.id || b.bookingReference,
+            appointmentNumber: b.bookingReference || b.bookingId || `RR-2026-${(b._id || '').slice(-4)}`,
+            salonId: b.salonId || 'salon-cp-1',
+            salonName: b.salonName || 'RohitRoyal Connaught Sanctuary',
+            salonAddress: b.salonAddress || '',
+            salonPhone: '+91 98100 23456',
+            userId: b.userId || 'guest-user',
+            customerName: b.customerName,
+            customerEmail: b.customerEmail,
+            customerPhone: b.customerPhone,
+            date: b.date || b.scheduledDate,
+            timeSlot: b.time || b.timeSlot,
+            services: Array.isArray(b.services) && b.services.length > 0 ? b.services : [{
+              serviceId: 'srv-std',
+              name: b.serviceName || 'Precision Styling',
+              price: b.price || b.totalAmount || 750,
+              durationMinutes: 45
+            }],
+            totalAmount: b.totalAmount || b.price || 750,
+            balanceDue: b.balanceDue || 0,
+            status: b.status || b.bookingStatus || 'PENDING',
+            paymentStatus: b.paymentStatus || 'PENDING',
+            paymentMethod: b.paymentMethod || 'PAY_AT_SALON',
+            stylist: b.stylist || b.assignedStaffName || b.assignedStaff || 'Rohit Sharma (Master Artisan)',
+            stylistName: b.stylist || b.assignedStaffName || b.assignedStaff || 'Rohit Sharma (Master Artisan)',
+            isViewedByAdmin: b.isViewedByAdmin || false,
+            extendedMinutes: b.extendedMinutes || 0,
+            createdAt: b.createdAt || new Date().toISOString(),
+            updatedAt: b.updatedAt || new Date().toISOString()
+          }));
+          setAppointments(mapped);
+          localStorage.setItem('rr_appointments', JSON.stringify(mapped));
+        }
+      } catch (e) {
+        console.warn('Could not fetch live bookings from MongoDB:', e);
+      }
+    };
+
+    // Hydrate Live Notifications from MongoDB
+    const fetchLiveNotifications = async () => {
+      try {
+        const res = await fetch('/api/notifications');
+        const data = await res.json();
+        if (data.success && Array.isArray(data.notifications) && data.notifications.length > 0) {
+          const mapped: NotificationItem[] = data.notifications.map((n: any) => ({
+            id: n._id || n.id,
+            recipientId: n.recipientId,
+            recipientRole: n.recipientRole as Role,
+            title: n.title,
+            message: n.message,
+            type: n.type || 'BOOKING',
+            read: n.read || false,
+            link: n.link || '/cms/bookings',
+            createdAt: n.createdAt || new Date().toISOString()
+          }));
+          setNotifications(mapped);
+          localStorage.setItem('rr_notifications', JSON.stringify(mapped));
+        }
+      } catch (e) {
+        console.warn('Could not fetch live notifications from MongoDB:', e);
+      }
+    };
+
+    fetchLiveBookings();
+    fetchLiveNotifications();
+
+    // Setup Realtime SSE Event Listener
+    let eventSource: EventSource | null = null;
+    try {
+      eventSource = new EventSource('/api/realtime/events');
+      eventSource.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload?.type === 'CONNECTED') return;
+
+          // If a new booking alert arrives, refresh bookings
+          if (payload?.status === 'NEW_BOOKING_ALERT' || payload?.action === 'NEW_BOOKING_ALERT') {
+            fetchLiveBookings();
+            fetchLiveNotifications();
+          }
+        } catch (err) {}
+      };
+    } catch (err) {}
+
+    return () => {
+      if (eventSource) eventSource.close();
+    };
   }, []);
 
   const saveNotifications = (newNotifs: NotificationItem[]) => {
@@ -120,11 +215,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString()
     };
     saveNotifications([newNotif, ...notifications]);
+
+    // Persist to MongoDB
+    fetch('/api/notifications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        recipientId: data.recipientId,
+        recipientRole: data.recipientRole,
+        title: data.title,
+        message: data.message,
+        type: data.type,
+        link: data.link
+      })
+    }).catch(() => {});
   };
 
   const markNotificationRead = (id: string) => {
     const updated = notifications.map(n => n.id === id ? { ...n, read: true } : n);
     saveNotifications(updated);
+
+    fetch('/api/notifications', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    }).catch(() => {});
   };
 
   const markAllNotificationsRead = (role?: Role) => {
@@ -135,6 +250,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return n;
     });
     saveNotifications(updated);
+
+    fetch('/api/notifications', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ markAllRead: true, role })
+    }).catch(() => {});
   };
 
   const clearNotifications = (role?: Role) => {
@@ -359,6 +480,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     saveAppointments([newApt, ...appointments]);
 
+    // Persist to MongoDB API
+    fetch('/api/bookings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bookingReference: aptNumber,
+        bookingId: aptNumber,
+        userId: data.userId || 'guest-user',
+        customerName: data.customerName,
+        customerEmail: data.customerEmail,
+        customerPhone: data.customerPhone,
+        date: data.date,
+        time: data.timeSlot,
+        scheduledDate: data.date,
+        timeSlot: data.timeSlot,
+        services: data.services,
+        serviceName: data.services?.map(s => s.name).join(' + ') || 'Precision Styling',
+        price: data.totalAmount,
+        totalAmount: data.totalAmount,
+        paymentMethod: data.paymentMethod || 'PAY_AT_SALON',
+        paymentStatus: data.paymentStatus || 'UNPAID',
+        status: data.status || 'PENDING',
+        customerNotes: data.specialNotes || ''
+      })
+    }).catch(err => console.warn('Could not sync booking to MongoDB:', err));
+
     // 1. Notify Customer
     addNotification({
       recipientId: data.userId,
@@ -393,9 +540,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateAppointmentStatus = (id: string, status: Appointment['status']) => {
-    const target = appointments.find(a => a.id === id);
-    const updated = appointments.map(a => a.id === id ? { ...a, status, isViewedByAdmin: true, updatedAt: new Date().toISOString() } : a);
+    const target = appointments.find(a => a.id === id || a.appointmentNumber === id);
+    const updated = appointments.map(a => (a.id === id || a.appointmentNumber === id) ? { ...a, status, isViewedByAdmin: true, updatedAt: new Date().toISOString() } : a);
     saveAppointments(updated);
+
+    // Sync status transition to MongoDB API
+    const targetId = target?.appointmentNumber || target?.id || id;
+    fetch(`/api/bookings/${targetId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    }).catch(err => console.warn('Could not sync status to MongoDB:', err));
 
     if (target) {
       addNotification({
@@ -410,12 +565,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const markAppointmentViewed = (id: string) => {
-    const updated = appointments.map(a => a.id === id ? { ...a, isViewedByAdmin: true } : a);
+    const target = appointments.find(a => a.id === id || a.appointmentNumber === id);
+    const updated = appointments.map(a => (a.id === id || a.appointmentNumber === id) ? { ...a, isViewedByAdmin: true } : a);
     saveAppointments(updated);
+
+    const targetId = target?.appointmentNumber || target?.id || id;
+    fetch(`/api/bookings/${targetId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isViewedByAdmin: true })
+    }).catch(() => {});
   };
 
   const extendAppointmentTime = (id: string, additionalMinutes: number, customTimeSlot?: string) => {
-    const target = appointments.find(a => a.id === id);
+    const target = appointments.find(a => a.id === id || a.appointmentNumber === id);
     if (!target) return;
 
     let newTimeSlot = customTimeSlot || target.timeSlot;
@@ -444,7 +607,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     const updated = appointments.map(a => {
-      if (a.id === id) {
+      if (a.id === id || a.appointmentNumber === id) {
         return {
           ...a,
           timeSlot: newTimeSlot,
@@ -456,6 +619,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
 
     saveAppointments(updated);
+
+    const targetId = target?.appointmentNumber || target?.id || id;
+    fetch(`/api/bookings/${targetId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        extendedMinutes: additionalMinutes,
+        time: newTimeSlot,
+        timeSlot: newTimeSlot
+      })
+    }).catch(() => {});
 
     // Notify Customer
     addNotification({

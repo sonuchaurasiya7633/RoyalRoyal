@@ -1,6 +1,6 @@
 export type Role = 'CUSTOMER' | 'SHOP_ADMIN' | 'SUPER_ADMIN';
 
-export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'REJECTED';
+export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'ASSIGNED' | 'CHECKED_IN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'REJECTED' | 'AWAITING_PAYMENT' | 'RESCHEDULED' | 'NO_SHOW';
 
 export type PaymentStatus = 'PENDING' | 'PAID' | 'PARTIALLY_PAID' | 'FAILED' | 'REFUNDED';
 
@@ -92,6 +92,9 @@ export interface Appointment {
   balanceDue?: number;
   extendedMinutes?: number;
   isViewedByAdmin?: boolean;
+  stylistName?: string;
+  stylist?: string;
+  assignedStaff?: string;
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
   specialNotes?: string;
