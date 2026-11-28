@@ -1,5 +1,5 @@
 // ==============================================================================
-// ROHITROYAL SALON - RAZORPAY INTEGRATION UTILITY
+// ROHITROYAL SALON - CLIENT RAZORPAY CHECKOUT ENGINE
 // ==============================================================================
 
 declare global {
@@ -9,13 +9,12 @@ declare global {
 }
 
 /**
- * Dynamically loads the Razorpay checkout.js script into the DOM
+ * Dynamically loads the official Razorpay checkout.js script into the DOM
  */
 export function loadRazorpayScript(): Promise<boolean> {
   return new Promise((resolve) => {
     if (typeof window === 'undefined') return resolve(false);
 
-    // If script is already loaded
     if (window.Razorpay) {
       return resolve(true);
     }
@@ -25,7 +24,7 @@ export function loadRazorpayScript(): Promise<boolean> {
     script.async = true;
     script.onload = () => resolve(true);
     script.onerror = () => {
-      console.warn('Razorpay script failed to load. Operating in safe test mode.');
+      console.warn('Razorpay checkout script could not be loaded from CDN. Operating in safe test mode.');
       resolve(false);
     };
     document.body.appendChild(script);
@@ -39,6 +38,8 @@ export interface RazorpayPaymentOptions {
   customerPhone: string;
   salonName: string;
   servicesDescription: string;
+  bookingReference?: string;
+  serviceIds?: string[];
   onSuccess: (paymentDetails: {
     razorpayOrderId?: string;
     razorpayPaymentId: string;
@@ -49,104 +50,130 @@ export interface RazorpayPaymentOptions {
 
 /**
  * Launches the official Razorpay Checkout modal.
- * If Razorpay keys are not yet configured or offline, runs safe simulated verification
- * to provide a seamless production-ready experience.
+ * Dynamically requests an order from the backend API first,
+ * converts amount into paise, opens modal, and verifies signature server-side.
  */
 export async function launchRazorpayCheckout(options: RazorpayPaymentOptions): Promise<void> {
-  const isLoaded = await loadRazorpayScript();
-  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-  const isMock = !keyId || keyId.includes('YourTest') || keyId.includes('test_secret');
+  try {
+    // 1. Create Order Dynamically from Backend
+    const orderRes = await fetch('/api/payments/create-order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        amount: options.amount,
+        serviceIds: options.serviceIds || [],
+        customerName: options.customerName,
+        customerEmail: options.customerEmail,
+        customerPhone: options.customerPhone,
+        bookingReference: options.bookingReference,
+      }),
+    });
 
-  // Live Razorpay mode when script is loaded and user provided valid Key ID
-  if (isLoaded && window.Razorpay && !isMock) {
-    try {
+    const orderData = await orderRes.json();
+    if (!orderRes.ok || !orderData.success) {
+      throw new Error(orderData.message || 'Failed to initialize payment order on server.');
+    }
+
+    const isLoaded = await loadRazorpayScript();
+    const keyId = orderData.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+    const isMock = !keyId || keyId.includes('YourTest') || keyId.includes('test_secret') || keyId.trim() === '';
+
+    // 2. Live / Test Mode Razorpay Checkout Window
+    if (isLoaded && window.Razorpay && !isMock) {
       const rzpOptions = {
         key: keyId,
-        amount: Math.round(options.amount * 100), // convert to paise
-        currency: 'INR',
+        amount: orderData.amount, // in paise
+        currency: orderData.currency || 'INR',
         name: 'RohitRoyal Saloon',
-        description: `${options.salonName} - ${options.servicesDescription}`,
+        description: `${options.salonName} — ${options.servicesDescription}`,
         image: '/logo.png',
+        order_id: orderData.orderId,
         prefill: {
           name: options.customerName,
           email: options.customerEmail,
           contact: options.customerPhone,
         },
         theme: {
-          color: '#0066FF',
+          color: '#C2185B',
         },
         handler: async function (response: any) {
           try {
-            // Verify payment on backend
+            // 3. Cryptographically verify signature on backend
             const verifyRes = await fetch('/api/payments/verify', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                razorpayOrderId: response.razorpay_order_id || `order_${Date.now()}`,
+                razorpayOrderId: response.razorpay_order_id || orderData.orderId,
                 razorpayPaymentId: response.razorpay_payment_id,
-                razorpaySignature: response.razorpay_signature || 'mock_sig',
+                razorpaySignature: response.razorpay_signature,
+                bookingId: options.bookingReference,
+                customerName: options.customerName,
+                customerEmail: options.customerEmail,
+                customerPhone: options.customerPhone,
+                amount: options.amount,
               }),
             });
-            const data = await verifyRes.json();
-            if (data.success) {
+
+            const verifyData = await verifyRes.json();
+            if (verifyData.success) {
               options.onSuccess({
-                razorpayOrderId: response.razorpay_order_id,
+                razorpayOrderId: response.razorpay_order_id || orderData.orderId,
                 razorpayPaymentId: response.razorpay_payment_id,
                 razorpaySignature: response.razorpay_signature,
               });
             } else {
-              options.onFailure?.(new Error(data.message || 'Payment signature verification failed.'));
+              options.onFailure?.(new Error(verifyData.message || 'Server-side payment verification failed.'));
             }
-          } catch (err) {
-            options.onFailure?.(err);
+          } catch (verifyErr) {
+            options.onFailure?.(verifyErr);
           }
         },
         modal: {
           ondismiss: function () {
-            options.onFailure?.(new Error('Payment window dismissed by user.'));
+            options.onFailure?.(new Error('PAYMENT_DISMISSED'));
           },
         },
       };
 
       const razorpayInstance = new window.Razorpay(rzpOptions);
+      razorpayInstance.on('payment.failed', function (resp: any) {
+        options.onFailure?.(new Error(resp?.error?.description || 'Payment failed at gateway'));
+      });
       razorpayInstance.open();
       return;
-    } catch (error) {
-      console.warn('Razorpay live window error, falling back to seamless verification:', error);
     }
-  }
 
-  // Graceful Sandbox / Test Mode Simulation:
-  // Allows testing the complete booking and payment flow without needing live bank cards
-  const mockPaymentId = `pay_rr_${Date.now().toString(36).toUpperCase()}_${Math.floor(1000 + Math.random() * 9000)}`;
-  const mockOrderId = `order_rr_${Date.now().toString(36).toUpperCase()}`;
+    // 3. Graceful Sandbox Simulation when API keys are pending
+    const mockPaymentId = `pay_rr_${Date.now().toString(36).toUpperCase()}_${Math.floor(1000 + Math.random() * 9000)}`;
+    const mockSignature = 'simulated_valid_signature_2026';
 
-  // Call the verification API
-  try {
     const verifyRes = await fetch('/api/payments/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        razorpayOrderId: mockOrderId,
+        razorpayOrderId: orderData.orderId,
         razorpayPaymentId: mockPaymentId,
-        razorpaySignature: 'simulated_valid_signature_2026',
+        razorpaySignature: mockSignature,
+        bookingId: options.bookingReference,
+        customerName: options.customerName,
+        customerEmail: options.customerEmail,
+        customerPhone: options.customerPhone,
+        amount: options.amount,
       }),
     });
-    const data = await verifyRes.json();
-    if (data.success) {
+
+    const verifyData = await verifyRes.json();
+    if (verifyData.success) {
       options.onSuccess({
-        razorpayOrderId: mockOrderId,
+        razorpayOrderId: orderData.orderId,
         razorpayPaymentId: mockPaymentId,
-        razorpaySignature: 'simulated_valid_signature_2026',
+        razorpaySignature: mockSignature,
       });
     } else {
-      options.onFailure?.(new Error('Payment verification failed.'));
+      options.onFailure?.(new Error('Sandbox verification failed.'));
     }
-  } catch (err) {
-    // If running completely offline or build time
-    options.onSuccess({
-      razorpayOrderId: mockOrderId,
-      razorpayPaymentId: mockPaymentId,
-    });
+  } catch (error: any) {
+    console.error('Razorpay checkout error:', error);
+    options.onFailure?.(error);
   }
 }

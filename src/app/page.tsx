@@ -391,8 +391,11 @@ export default function HomePage() {
     } else {
       // 2. Pay Online (100% digital payment via Razorpay)
       try {
+        const tempBookingRef = `RR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
         await launchRazorpayCheckout({
           amount: currentTotal,
+          serviceIds: bookedServices.map(s => s.serviceId),
+          bookingReference: tempBookingRef,
           customerName: name,
           customerEmail: currentUser?.email || 'guest@rohitroyal.com',
           customerPhone: phone,
@@ -450,7 +453,11 @@ export default function HomePage() {
           },
           onFailure: (err) => {
             setIsBookingLoading(false);
-            toast.error('Payment Interrupted', err?.message || 'Razorpay checkout encountered an issue.');
+            if (err?.message === 'PAYMENT_DISMISSED') {
+              toast.error('Payment Cancelled', 'Your cart and booking details have been preserved. You can retry paying online or choose Pay After Service.');
+            } else {
+              toast.error('Payment Interrupted', err?.message || 'Razorpay checkout encountered an issue. Your cart is preserved.');
+            }
           }
         });
       } catch (err: any) {

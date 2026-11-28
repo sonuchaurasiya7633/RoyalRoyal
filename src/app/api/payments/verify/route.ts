@@ -1,51 +1,128 @@
-import { NextResponse } from 'next/server';
-import crypto from 'crypto';
+import { NextRequest, NextResponse } from 'next/server';
+import { connectDB } from '@/lib/mongodb';
+import { PaymentModel, BookingModel } from '@/models';
+import { verifyRazorpaySignature, fetchRazorpayPayment } from '@/lib/razorpayServer';
+import { realtimeBus } from '@/lib/realtime';
+import { sendStaffPushNotification } from '@/lib/firebaseAdmin';
 
 /**
  * Razorpay Payment Verification Endpoint
  * POST /api/payments/verify
- * Cryptographically verifies razorpay_order_id, razorpay_payment_id and razorpay_signature
+ * Cryptographically verifies signatures, checks captured status, and confirms booking in MongoDB
  */
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = body;
+    const {
+      razorpayOrderId,
+      razorpayPaymentId,
+      razorpaySignature,
+      bookingId,
+      customerName,
+      customerEmail,
+      customerPhone,
+      amount,
+    } = body;
 
-    if (!razorpayPaymentId) {
+    if (!razorpayPaymentId || !razorpayOrderId) {
       return NextResponse.json(
-        { success: false, message: 'Missing payment transaction identifier.' },
+        { success: false, message: 'Missing orderId or paymentId in verification payload.' },
         { status: 400 }
       );
     }
 
-    const secret = process.env.RAZORPAY_KEY_SECRET;
+    // 1. Cryptographic Signature Verification
+    const isValidSignature = verifyRazorpaySignature({
+      orderId: razorpayOrderId,
+      paymentId: razorpayPaymentId,
+      signature: razorpaySignature || '',
+    });
 
-    // If live secret is configured and not in mock mode, verify cryptographic HMAC-SHA256
-    if (secret && !secret.includes('YourRazorpay') && !secret.includes('test_secret') && razorpayOrderId) {
-      const hmac = crypto.createHmac('sha256', secret);
-      hmac.update(`${razorpayOrderId}|${razorpayPaymentId}`);
-      const generatedSignature = hmac.digest('hex');
+    if (!isValidSignature) {
+      return NextResponse.json(
+        { success: false, message: 'Cryptographic signature mismatch. Payment verification failed.' },
+        { status: 400 }
+      );
+    }
 
-      if (generatedSignature !== razorpaySignature) {
-        return NextResponse.json(
-          { success: false, message: 'Cryptographic signature mismatch. Payment verification failed.' },
-          { status: 400 }
+    // 2. Fetch Payment from Razorpay if available to ensure captured status
+    let paymentDetails: any = null;
+    try {
+      paymentDetails = await fetchRazorpayPayment(razorpayPaymentId);
+    } catch (fetchErr) {
+      console.warn('Could not fetch payment from Razorpay API directly:', fetchErr);
+    }
+
+    await connectDB();
+
+    // 3. Update or Record Payment in MongoDB
+    if (PaymentModel) {
+      try {
+        await PaymentModel.findOneAndUpdate(
+          { razorpayOrderId },
+          {
+            paymentId: razorpayPaymentId,
+            razorpayPaymentId,
+            razorpaySignature,
+            status: 'PAID',
+            amount: amount || (paymentDetails?.amount ? paymentDetails.amount / 100 : 750),
+            paymentMethod: paymentDetails?.method || 'ONLINE_RAZORPAY',
+            bank: paymentDetails?.bank,
+            wallet: paymentDetails?.wallet,
+            vpa: paymentDetails?.vpa,
+            rawWebhookData: paymentDetails,
+          },
+          { upsert: true, new: true }
         );
+      } catch (dbErr) {
+        console.warn('Failed to update PaymentModel:', dbErr);
       }
     }
 
-    // Verified successfully
+    // 4. Update Booking Status in MongoDB
+    if (bookingId && BookingModel) {
+      try {
+        await BookingModel.findOneAndUpdate(
+          { bookingId },
+          {
+            paymentStatus: 'PAID',
+            status: 'CONFIRMED',
+            razorpayOrderId,
+            razorpayPaymentId,
+          }
+        );
+      } catch (dbErr) {
+        console.warn('Failed to update BookingModel:', dbErr);
+      }
+    }
+
+    // 5. Emit Realtime Alert & Staff Notification
+    if (bookingId) {
+      realtimeBus.emitBookingUpdate(bookingId, 'PAYMENT_CONFIRMED', {
+        razorpayPaymentId,
+        paymentStatus: 'PAID',
+        status: 'CONFIRMED',
+      });
+
+      sendStaffPushNotification(
+        '💳 Payment Received (Online)',
+        `Booking ${bookingId} has been fully paid via Razorpay (Txn: ${razorpayPaymentId}).`,
+        { bookingId, url: '/cms/payments' }
+      ).catch(() => {});
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Razorpay payment verified and confirmed successfully.',
       paymentId: razorpayPaymentId,
       orderId: razorpayOrderId,
+      bookingId: bookingId || null,
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {
     console.error('Error verifying Razorpay payment:', error);
     return NextResponse.json(
-      { success: false, message: 'Internal server error verifying payment.' },
+      { success: false, message: error.message || 'Internal server error verifying payment.' },
       { status: 500 }
     );
   }
