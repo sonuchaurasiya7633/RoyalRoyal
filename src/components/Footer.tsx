@@ -110,7 +110,7 @@ export default function Footer() {
                 <Link href="/join-as-freelancer" className="hover:text-[#E0F2FE] light:hover:text-[#C2185B] light:text-slate-600 transition-colors">Join as Freelancer</Link>
               </li>
               <li>
-                <Link href="/dashboard" className="hover:text-[#E0F2FE] light:hover:text-[#C2185B] light:text-slate-600 transition-colors">Unified Dashboard</Link>
+                <Link href="/appointments" className="hover:text-[#E0F2FE] light:hover:text-[#C2185B] light:text-slate-600 transition-colors">My Appointments</Link>
               </li>
               <li>
                 <Link href="/#booking" className="hover:text-[#E0F2FE] light:hover:text-[#C2185B] light:text-slate-600 transition-colors">Instant Appointment</Link>

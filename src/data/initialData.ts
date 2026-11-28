@@ -2,6 +2,16 @@ import { Salon, ServiceCategory, SalonService, Appointment, Complaint, Review, U
 
 export const INITIAL_USERS: User[] = [
   {
+    id: 'user-demo-guest',
+    name: 'Demo VIP Guest',
+    email: 'demo@rohitroyal.com',
+    phone: '+91 98000 11223',
+    role: 'CUSTOMER',
+    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
+    createdAt: '2026-01-15T10:00:00Z',
+    isBlocked: false,
+  },
+  {
     id: 'user-cust-1',
     name: 'Sonu Kumar',
     email: 'customer@rohitroyal.com',

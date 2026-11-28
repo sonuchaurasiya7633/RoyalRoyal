@@ -10,6 +10,7 @@ interface AppContextType {
   currentUser: User | null;
   users: User[];
   loginCustomer: (email: string) => boolean;
+  loginDemoCustomer: () => void;
   loginWithGoogleFirebase: () => Promise<boolean>;
   logoutCustomer: () => void;
   updateCurrentUser: (data: Partial<User>) => void;
@@ -152,7 +153,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem('rr_customer_session', JSON.stringify(user));
       return true;
     }
-    return false;
+    // Automatically allow any entered or demo email to log in smoothly
+    const newUser: User = {
+      id: generateId('user'),
+      name: email.includes('@') ? email.split('@')[0] : email,
+      email: email,
+      phone: '+91 98765 43210',
+      role: 'CUSTOMER',
+      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
+      createdAt: new Date().toISOString()
+    };
+    setUsers(prev => [newUser, ...prev]);
+    setCurrentUser(newUser);
+    localStorage.setItem('rr_customer_session', JSON.stringify(newUser));
+    return true;
+  };
+
+  const loginDemoCustomer = () => {
+    let demoUser = users.find(u => u.email.toLowerCase() === 'demo@rohitroyal.com' || u.id === 'user-demo-guest');
+    if (!demoUser) {
+      demoUser = {
+        id: 'user-demo-guest',
+        name: 'Demo VIP Guest',
+        email: 'demo@rohitroyal.com',
+        phone: '+91 98000 11223',
+        role: 'CUSTOMER',
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
+        createdAt: new Date().toISOString(),
+        isBlocked: false,
+      };
+      setUsers(prev => [demoUser!, ...prev]);
+    }
+    setCurrentUser(demoUser);
+    localStorage.setItem('rr_customer_session', JSON.stringify(demoUser));
   };
 
   const loginWithGoogleFirebase = async (): Promise<boolean> => {
@@ -562,6 +595,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         currentUser,
         users,
         loginCustomer,
+        loginDemoCustomer,
         loginWithGoogleFirebase,
         logoutCustomer,
         updateCurrentUser,

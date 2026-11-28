@@ -9,10 +9,10 @@ import { useApp } from '@/context/AppContext';
 
 export default function CustomerLoginPage() {
   const router = useRouter();
-  const { loginCustomer, loginWithGoogleFirebase } = useApp();
+  const { loginCustomer, loginDemoCustomer, loginWithGoogleFirebase } = useApp();
 
-  const [email, setEmail] = useState('customer@rohitroyal.com');
-  const [name, setName] = useState('Sonu Kumar');
+  const [email, setEmail] = useState('demo@rohitroyal.com');
+  const [name, setName] = useState('Demo VIP Guest');
   const [isOtpMode, setIsOtpMode] = useState(false);
   const [otp, setOtp] = useState('8899');
   const [isLoading, setIsLoading] = useState(false);
@@ -23,13 +23,18 @@ export default function CustomerLoginPage() {
     try {
       const ok = await loginWithGoogleFirebase();
       if (ok) {
-        router.push('/dashboard');
+        router.push('/');
       }
     } catch (err) {
       console.error(err);
     } finally {
       setIsGoogleLoading(false);
     }
+  };
+
+  const handleDemoSignIn = () => {
+    loginDemoCustomer();
+    router.push('/');
   };
 
   const handleSendOtp = (e: React.FormEvent) => {
@@ -47,7 +52,7 @@ export default function CustomerLoginPage() {
     setIsLoading(true);
     setTimeout(() => {
       loginCustomer(email);
-      router.push('/dashboard');
+      router.push('/');
     }, 500);
   };
 
@@ -80,6 +85,39 @@ export default function CustomerLoginPage() {
         {/* Card */}
         <div className="biz-glass-panel rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl border border-[#00D2FF]/20 light:border-slate-200">
           
+          {/* ⚡ Instant 1-Click Demo Login Banner */}
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-[#C2185B]/25 via-pink-900/20 to-amber-500/20 border border-[#C2185B]/50 text-left space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-xs font-black tracking-wider uppercase text-amber-300">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                1-Click Demo Testing ID
+              </span>
+              <span className="text-[10px] bg-amber-400/20 text-amber-300 border border-amber-400/30 font-bold px-2 py-0.5 rounded-full">
+                Public Test
+              </span>
+            </div>
+            <div className="text-[11px] text-gray-200 space-y-0.5">
+              <p>• <strong>User ID / Name:</strong> Demo VIP Guest</p>
+              <p>• <strong>Email:</strong> demo@rohitroyal.com</p>
+            </div>
+            <button
+              type="button"
+              onClick={handleDemoSignIn}
+              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#E91E63] via-[#C2185B] to-[#880E4F] hover:from-[#C2185B] hover:to-[#880E4F] text-white font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-[#C2185B]/30 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+            >
+              <User className="w-3.5 h-3.5 text-[#E0F2FE]" />
+              <span>Instant Login as Demo Guest</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="relative flex items-center justify-center">
+            <div className="border-t border-[#162744] light:border-slate-200 w-full" />
+            <span className="bg-[#050B14] light:bg-white px-3 text-[11px] text-gray-400 light:text-slate-500 uppercase tracking-widest font-semibold shrink-0">
+              Or Use Your Own Account
+            </span>
+          </div>
+
           {/* Primary Action: Firebase Google Sign-In */}
           <button
             type="button"
