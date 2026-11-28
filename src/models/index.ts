@@ -288,18 +288,45 @@ const EnquirySchema = new Schema({
   adminReply: { type: String },
 }, { timestamps: true });
 
+const StockMovementSchema = new Schema({
+  action: {
+    type: String,
+    enum: ['ADD', 'REDUCE', 'ADJUST', 'TRANSFER', 'DAMAGED', 'INITIAL'],
+    default: 'ADJUST',
+  },
+  quantityChanged: { type: Number, required: true },
+  previousStock: { type: Number, required: true },
+  newStock: { type: Number, required: true },
+  reason: { type: String, default: 'Stock update' },
+  performedBy: { type: String, default: 'Platform Administrator' },
+  timestamp: { type: Date, default: Date.now },
+}, { _id: false });
+
 const InventorySchema = new Schema({
-  name: { type: String, required: true },
-  sku: { type: String, required: true, unique: true },
-  category: { type: String, required: true },
+  name: { type: String, required: true, trim: true },
+  sku: { type: String, required: true, unique: true, uppercase: true, trim: true },
+  category: { type: String, required: true, default: 'General' },
+  brand: { type: String, default: 'Royal Elements' },
+  supplier: { type: String, default: 'Luxury Barber Supplies Pvt Ltd' },
+  unit: { type: String, default: 'pcs' },
+  packSize: { type: String, default: '1 pc' },
   quantity: { type: Number, required: true, default: 0 },
+  stockQuantity: { type: Number, default: 0 },
   minQuantity: { type: Number, default: 5 },
-  unit: { type: String, default: 'units' },
+  reorderThreshold: { type: Number, default: 5 },
   costPrice: { type: Number, default: 0 },
+  unitCostINR: { type: Number, default: 0 },
   sellingPrice: { type: Number, default: 0 },
-  supplier: { type: String },
-  status: { type: String, enum: ['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK'], default: 'IN_STOCK' },
-}, { timestamps: true });
+  unitPriceINR: { type: Number, default: 0 },
+  status: {
+    type: String,
+    enum: ['IN_STOCK', 'LOW_STOCK', 'OUT_OF_STOCK', 'ARCHIVED'],
+    default: 'IN_STOCK',
+  },
+  lastUpdatedBy: { type: String, default: 'Platform Administrator' },
+  notes: { type: String, default: '' },
+  movements: [StockMovementSchema],
+}, { timestamps: true, strict: false });
 
 const StaffSchema = new Schema({
   name: { type: String, required: true },
