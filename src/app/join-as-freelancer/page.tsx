@@ -378,7 +378,7 @@ export default function JoinAsFreelancerPage() {
                   <div className="grid grid-cols-3 gap-2 mt-3">
                     {form.portfolioImages.map((url, i) => (
                       <div key={i} className="relative">
-                        <img src={url} alt="" className="w-full h-20 object-cover rounded-lg" />
+                        <img src={url} alt={`Portfolio Preview ${i + 1}`} className="w-full h-20 object-cover rounded-lg" />
                         <button type="button" onClick={() => updateForm('portfolioImages', form.portfolioImages.filter((_, j) => j !== i))}
                           className="absolute top-1 right-1 w-5 h-5 bg-black/70 rounded-full text-white text-xs flex items-center justify-center hover:bg-rose-500">×</button>
                       </div>

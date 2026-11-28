@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -43,6 +43,13 @@ export default function HomePage() {
 
   // 4. Interactive FAQ Accordion State
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+
+  // Sync dynamic title from CMS site settings
+  useEffect(() => {
+    if (site?.metaTitle) {
+      document.title = site.metaTitle;
+    }
+  }, [site?.metaTitle]);
 
   // 5. Booking Form State (Streamlined: Pay After Service vs Pay Online)
   const [selectedService, setSelectedService] = useState('Precision Haircut & Style');

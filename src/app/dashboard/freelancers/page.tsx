@@ -205,7 +205,7 @@ export default function FreelancerApplicationsPage() {
                 <div>
                   <p className="text-xs text-gray-500 mb-2">Portfolio</p>
                   <div className="grid grid-cols-3 gap-2">
-                    {selectedApp.portfolioImages.map((url, i) => <img key={i} src={url} alt="" className="w-full h-24 object-cover rounded-xl" />)}
+                    {selectedApp.portfolioImages.map((url, i) => <img key={i} src={url} alt={`Freelancer Portfolio Sample ${i + 1}`} className="w-full h-24 object-cover rounded-xl" />)}
                   </div>
                 </div>
               )}

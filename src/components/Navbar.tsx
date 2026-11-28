@@ -50,8 +50,9 @@ export default function Navbar() {
 
   const navLinks = [
     { label: 'Home', href: '/' },
-    { label: 'Services', href: '/#services' },
+    { label: 'Services', href: '/services' },
     { label: 'Portfolio', href: '/#gallery' },
+    { label: 'Journal', href: '/blogs' },
     { label: 'Freelancers', href: '/freelancers' },
     { label: 'Studios', href: '/salons' },
     { label: 'About', href: '/about' },

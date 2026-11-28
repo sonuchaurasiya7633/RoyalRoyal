@@ -98,6 +98,9 @@ export default function Footer() {
                 <Link href="/#services" className="hover:text-[#E0F2FE] light:hover:text-[#C2185B] light:text-slate-600 transition-colors">Grooming & Menu</Link>
               </li>
               <li>
+                <Link href="/blogs" className="hover:text-[#E0F2FE] light:hover:text-[#C2185B] light:text-slate-600 transition-colors">Grooming Journal</Link>
+              </li>
+              <li>
                 <Link href="/#gallery" className="hover:text-[#E0F2FE] light:hover:text-[#C2185B] light:text-slate-600 transition-colors">Curated Gallery</Link>
               </li>
               <li>
