@@ -4,13 +4,17 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/context/AppContext';
 import { useCMS } from '@/context/CMSContext';
+import { useRitualCart } from '@/context/RitualCartContext';
+import { useToast } from '@/context/ToastContext';
 import { SalonService } from '@/types';
 import { formatCurrencyINR } from '@/lib/utils';
-import { Clock, Search, Filter, Sparkles, ChevronRight, Check } from 'lucide-react';
+import { Clock, Search, Filter, Sparkles, ChevronRight, Check, Plus, ShoppingBag } from 'lucide-react';
 
 export default function ServicesPage() {
   const { services, categories, salons } = useApp();
   const { cmsServices } = useCMS();
+  const ritualCart = useRitualCart();
+  const toast = useToast();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -137,17 +141,64 @@ export default function ServicesPage() {
                   </p>
                 </div>
 
-                <div className="pt-4 border-t border-[#2C0F27] light:border-pink-100 flex items-center justify-between">
-                  <div className="text-lg font-bold text-[#C2185B]">
-                    {formatCurrencyINR(srv.price)}
+                <div className="pt-4 border-t border-[#2C0F27] light:border-pink-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="text-lg font-bold text-[#C2185B]">
+                      {formatCurrencyINR(srv.price)}
+                    </div>
+                    <span className="text-[10px] text-gray-400 block">{srv.durationMinutes} mins</span>
                   </div>
-                  <Link
-                    href={`/salons/${srv.salonId}`}
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#E91E63] to-[#C2185B] hover:from-[#C2185B] hover:to-[#880E4F] border border-[#E0F2FE]/30 text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-1 shadow-md shadow-[#C2185B]/30"
-                  >
-                    <span>Book Service</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </Link>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const inCart = ritualCart.isInCart(srv.id);
+                        ritualCart.toggleItem({
+                          id: srv.id,
+                          title: srv.name,
+                          price: srv.price,
+                          durationMinutes: srv.durationMinutes,
+                          category: srv.categoryName || 'Service',
+                          imageUrl: srv.image || srv.imageUrl,
+                        });
+                        if (inCart) {
+                          toast.delete(
+                            'Removed from Ritual',
+                            `${srv.name} removed from your session bundle.`
+                          );
+                        } else {
+                          toast.success(
+                            'Added to Ritual Cart!',
+                            `${srv.name} added. Click Cart or Book Chair to finalize.`
+                          );
+                        }
+                      }}
+                      className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                        ritualCart.isInCart(srv.id)
+                          ? 'bg-[#C2185B] text-white shadow-[0_0_15px_rgba(194,24,91,0.5)] border border-pink-400'
+                          : 'bg-white/5 hover:bg-white/10 text-white light:text-slate-800 border border-white/10 light:border-slate-300'
+                      }`}
+                    >
+                      {ritualCart.isInCart(srv.id) ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[#E0F2FE]" />
+                          <span>In Ritual</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-3.5 h-3.5 text-[#E0F2FE]" />
+                          <span>Add to Ritual</span>
+                        </>
+                      )}
+                    </button>
+                    <Link
+                      href={`/#booking?service=${encodeURIComponent(srv.name)}`}
+                      className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#E91E63] to-[#C2185B] hover:from-[#C2185B] hover:to-[#880E4F] border border-[#E0F2FE]/30 text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-1 shadow-md shadow-[#C2185B]/30"
+                    >
+                      <span>Book</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>

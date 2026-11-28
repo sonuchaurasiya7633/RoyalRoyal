@@ -7,9 +7,10 @@ import { usePathname } from 'next/navigation';
 import { useTheme } from '@/context/ThemeContext';
 import { useApp } from '@/context/AppContext';
 import { useCMS } from '@/context/CMSContext';
+import { useRitualCart } from '@/context/RitualCartContext';
 import {
   Sun, Moon, Menu, X, ArrowRight, User, Calendar,
-  MessageCircle, Sparkles
+  MessageCircle, Sparkles, ShoppingBag
 } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 
@@ -18,6 +19,7 @@ export default function Navbar() {
   const { theme, toggleTheme } = useTheme();
   const { currentUser } = useApp();
   const { site } = useCMS();
+  const { itemCount, openDrawer } = useRitualCart();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -114,6 +116,21 @@ export default function Navbar() {
             {/* Notification Bell */}
             <NotificationBell role="CUSTOMER" />
 
+            {/* Ritual Cart Button */}
+            <button
+              onClick={openDrawer}
+              className="relative p-2 rounded-full border border-[#C2185B]/40 bg-[#160B1B] light:bg-pink-50 text-gray-200 light:text-slate-800 hover:border-[#C2185B] transition-colors shadow-sm"
+              aria-label="Open Ritual Cart"
+              title="Your Custom Ritual Cart"
+            >
+              <ShoppingBag className="w-4 h-4 text-[#E0F2FE] light:text-[#C2185B]" />
+              {itemCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#C2185B] text-white font-black text-[9px] flex items-center justify-center shadow-md animate-pulse">
+                  {itemCount}
+                </span>
+              )}
+            </button>
+
             {/* Theme Toggle */}
             <button
               onClick={toggleTheme}
@@ -136,6 +153,18 @@ export default function Navbar() {
 
           {/* Mobile Right Controls */}
           <div className="flex lg:hidden items-center gap-2">
+            <button
+              onClick={openDrawer}
+              className="relative p-2 rounded-full border border-[#C2185B]/40 bg-[#160B1B] light:bg-pink-50 text-gray-200 light:text-slate-800"
+              aria-label="Open Ritual Cart"
+            >
+              <ShoppingBag className="w-4 h-4 text-[#E0F2FE] light:text-[#C2185B]" />
+              {itemCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#C2185B] text-white font-black text-[9px] flex items-center justify-center shadow-md">
+                  {itemCount}
+                </span>
+              )}
+            </button>
             <NotificationBell role="CUSTOMER" />
             <button
               onClick={toggleTheme}

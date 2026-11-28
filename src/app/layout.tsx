@@ -4,9 +4,12 @@ import { AppProvider } from "@/context/AppContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { CMSProvider } from "@/context/CMSContext";
 import { ToastProvider } from "@/context/ToastContext";
+import { RitualCartProvider } from "@/context/RitualCartContext";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
+import RitualCartDrawer from "@/components/RitualCartDrawer";
+import FloatingRitualBar from "@/components/FloatingRitualBar";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rohitroyalbridge.com';
 
@@ -75,12 +78,16 @@ export default function RootLayout({
           <AppProvider>
             <CMSProvider>
               <ToastProvider>
-                <Navbar />
-                <main className="flex-grow">
-                  {children}
-                </main>
-                <Footer />
-                <WhatsAppButton />
+                <RitualCartProvider>
+                  <Navbar />
+                  <main className="flex-grow">
+                    {children}
+                  </main>
+                  <Footer />
+                  <WhatsAppButton />
+                  <RitualCartDrawer />
+                  <FloatingRitualBar />
+                </RitualCartProvider>
               </ToastProvider>
             </CMSProvider>
           </AppProvider>

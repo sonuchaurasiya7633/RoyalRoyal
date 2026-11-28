@@ -6,6 +6,8 @@ import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useApp } from '@/context/AppContext';
 import { useCMS } from '@/context/CMSContext';
+import { useRitualCart } from '@/context/RitualCartContext';
+import { useToast } from '@/context/ToastContext';
 import { formatCurrencyINR, TIME_SLOTS } from '@/lib/utils';
 import { launchRazorpayCheckout } from '@/lib/razorpay';
 import HypotrochoidAnimation from '@/components/HypotrochoidAnimation';
@@ -20,6 +22,8 @@ import {
 export default function HomePage() {
   const { salons, createAppointment, currentUser, loginWithGoogleFirebase, loginCustomer } = useApp();
   const { site, heroes, cmsServices, gallery, testimonials: cmsTestimonials, faqs: cmsFaqs, freelancerProfiles } = useCMS();
+  const ritualCart = useRitualCart();
+  const toast = useToast();
   const activeHero = heroes.find(h => h.status === 'published') || heroes[0];
   const primarySalon = salons[0];
 
@@ -275,34 +279,33 @@ export default function HomePage() {
       }))
     : lookbookStyles;
 
-  // Ritual Builder calculation
-  const selectedRitualServices = activeServices.filter(s => selectedRitualIds.includes(s.id));
-  const totalRitualPrice = selectedRitualServices.reduce((acc, s) => acc + s.price, 0);
-  const totalRitualMinutes = selectedRitualServices.reduce((acc, s) => acc + s.durationMinutes, 0);
-
-  const toggleRitualService = (id: string) => {
-    if (selectedRitualIds.includes(id)) {
-      if (selectedRitualIds.length > 1) {
-        setSelectedRitualIds(selectedRitualIds.filter(i => i !== id));
-      }
-    } else {
-      setSelectedRitualIds([...selectedRitualIds, id]);
-    }
-  };
+  // Ritual Builder calculation - Powered by global persistent RitualCartContext
+  const totalRitualPrice = ritualCart.totalPrice > 0 ? ritualCart.totalPrice : 750;
+  const totalRitualMinutes = ritualCart.totalMinutes > 0 ? ritualCart.totalMinutes : 45;
 
   const transferRitualToBooking = () => {
-    const combinedTitles = selectedRitualServices.map(s => s.title).join(' + ');
+    if (ritualCart.itemCount === 0) {
+      toast.validation('No services in Ritual', 'Please add at least one service to your custom ritual.');
+      return;
+    }
+    const combinedTitles = ritualCart.items.map(s => s.title).join(' + ');
     setSelectedService(combinedTitles);
-    setServicePrice(totalRitualPrice);
+    setServicePrice(ritualCart.totalPrice);
     const element = document.getElementById('booking');
     if (element) {
       element.scrollIntoView({ behavior: 'smooth' });
     }
+    toast.success(
+      'Custom Ritual Loaded!',
+      `${ritualCart.itemCount} services totaling ${formatCurrencyINR(ritualCart.totalPrice)} ready to reserve.`
+    );
   };
 
   const executePaymentCheckout = async () => {
     setIsBookingLoading(true);
-    const amountToCharge = paymentOption === 'TOKEN_ADVANCE' ? tokenAmount : servicePrice;
+    const currentTotal = ritualCart.itemCount > 0 ? ritualCart.totalPrice : servicePrice;
+    const amountToCharge = paymentOption === 'TOKEN_ADVANCE' ? tokenAmount : currentTotal;
+    const currentServiceName = ritualCart.itemCount > 0 ? ritualCart.items.map(i => i.title).join(' + ') : selectedService;
 
     try {
       await launchRazorpayCheckout({
@@ -312,9 +315,23 @@ export default function HomePage() {
         customerPhone: phone,
         salonName: primarySalon.name,
         servicesDescription: paymentOption === 'TOKEN_ADVANCE'
-          ? `${selectedService} (Token Advance ₹${tokenAmount}, Balance ₹${balanceAtSalon} at salon)`
-          : `${selectedService} (Full Online Payment)`,
+          ? `${currentServiceName} (Token Advance ₹${tokenAmount}, Balance ₹${balanceAtSalon} at salon)`
+          : `${currentServiceName} (Full Online Payment)`,
         onSuccess: (paymentDetails) => {
+          const bookedServices = ritualCart.itemCount > 0
+            ? ritualCart.items.map(i => ({
+                serviceId: i.id,
+                name: i.title,
+                price: i.price,
+                durationMinutes: i.durationMinutes || 45
+              }))
+            : [{
+                serviceId: 'srv-selected',
+                name: selectedService,
+                price: servicePrice,
+                durationMinutes: 45
+              }];
+
           const newApt = createAppointment({
             salonId: primarySalon.id,
             salonName: primarySalon.name,
@@ -326,13 +343,8 @@ export default function HomePage() {
             customerPhone: phone,
             date,
             timeSlot: time,
-            services: [{
-              serviceId: 'srv-selected',
-              name: selectedService,
-              price: servicePrice,
-              durationMinutes: 45
-            }],
-            totalAmount: servicePrice,
+            services: bookedServices,
+            totalAmount: currentTotal,
             tokenAmount: paymentOption === 'TOKEN_ADVANCE' ? tokenAmount : 0,
             balanceDue: balanceAtSalon,
             status: 'CONFIRMED',
@@ -342,6 +354,9 @@ export default function HomePage() {
             razorpayPaymentId: paymentDetails.razorpayPaymentId,
             specialNotes: notes
           });
+
+          // Clear ritual cart once successfully booked
+          ritualCart.clearCart();
 
           // Sync with backend API to trigger real-time SSE event & continuous ringing bell chime
           fetch('/api/bookings', {
@@ -395,9 +410,30 @@ export default function HomePage() {
   };
 
   const handleWhatsAppBooking = () => {
-    const text = encodeURIComponent(
-      `Hello RohitRoyal Saloon!\n\nI would like to book an appointment:\n- Service: ${selectedService} (${formatCurrencyINR(servicePrice)})\n- Date: ${date}\n- Preferred Time: ${time}\n- Client Name: ${name}\n- Contact: ${phone}\n- Notes: ${notes || 'None'}\n\nPlease confirm my slot!`
-    );
+    let serviceText = `- Service: ${selectedService} (${formatCurrencyINR(servicePrice)})`;
+    if (ritualCart.itemCount > 0) {
+      const itemsList = ritualCart.items
+        .map((i, idx) => `  ${idx + 1}. ${i.title} (${formatCurrencyINR(i.price)} - ${i.durationMinutes}m)`)
+        .join('\n');
+      const depositVal = formatCurrencyINR(Math.round(ritualCart.totalPrice * 0.5));
+      serviceText = `- Selected Ritual Services:\n${itemsList}\n- Total Services: ${ritualCart.itemCount}\n- Total Duration: ${ritualCart.totalMinutes} mins\n- Total Package Price: ${formatCurrencyINR(ritualCart.totalPrice)}\n- 50% Token Deposit: ${depositVal}`;
+    }
+
+    const messageLines = [
+      'Hello RohitRoyal Saloon!',
+      '',
+      'I would like to book an appointment:',
+      serviceText,
+      `- Date: ${date || 'Earliest Available'}`,
+      `- Preferred Time: ${time || 'Open'}`,
+      `- Client Name: ${name || 'Valued Guest'}`,
+      `- Contact: ${phone || 'Not provided'}`,
+      `- Notes: ${notes || 'None'}`,
+      '',
+      'Please confirm my slot!'
+    ];
+
+    const text = encodeURIComponent(messageLines.join('\n'));
     window.open(`https://wa.me/919876543210?text=${text}`, '_blank');
   };
 
@@ -635,7 +671,7 @@ export default function HomePage() {
         {/* Services Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
           {filteredServices.map((service, index) => {
-            const isSelectedInRitual = selectedRitualIds.includes(service.id);
+            const isSelectedInRitual = ritualCart.isInCart(service.id);
             return (
               <motion.div
                 key={service.id}
@@ -693,7 +729,28 @@ export default function HomePage() {
                     </div>
 
                     <button
-                      onClick={() => toggleRitualService(service.id)}
+                      onClick={() => {
+                        const added = ritualCart.toggleItem({
+                          id: service.id,
+                          title: service.title,
+                          price: service.price,
+                          durationMinutes: service.durationMinutes,
+                          category: service.category,
+                          image: service.image,
+                          desc: service.desc,
+                        });
+                        if (added) {
+                          toast.success(
+                            'Added to Ritual Cart!',
+                            `"${service.title}" is in your custom ritual (${ritualCart.itemCount + 1} services).`
+                          );
+                        } else {
+                          toast.delete(
+                            'Removed from Ritual',
+                            `"${service.title}" removed.`
+                          );
+                        }
+                      }}
                       className={`px-4 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all duration-300 flex items-center gap-1.5 shadow-md ${
                         isSelectedInRitual
                           ? 'bg-[#C2185B] text-white border border-[#E0F2FE]/50 shadow-[0_0_15px_#C2185B]'
@@ -724,20 +781,23 @@ export default function HomePage() {
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="px-3 py-1 rounded-full bg-[#C2185B]/30 light:bg-pink-100 text-[#E0F2FE] light:text-[#C2185B] text-[10px] font-bold uppercase tracking-wider border border-[#C2185B]">
-                Your Configured Ritual ({selectedRitualServices.length} Selected)
+                Your Configured Ritual ({ritualCart.itemCount} Selected)
               </span>
               <span className="text-xs text-emerald-400 light:text-emerald-700 font-bold">Ready to Reserve</span>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
-              {selectedRitualServices.map(s => (
+              {ritualCart.items.map(s => (
                 <span
                   key={s.id}
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#180B1B] light:bg-slate-100 border border-[#2C0F27] light:border-slate-300 text-white light:text-slate-900 text-xs font-medium"
                 >
                   <span>{s.title}</span>
                   <button
-                    onClick={() => toggleRitualService(s.id)}
-                    className="text-gray-400 light:text-slate-500 hover:text-rose-400 font-bold"
+                    onClick={() => {
+                      ritualCart.removeItem(s.id);
+                      toast.delete('Removed from Ritual', `"${s.title}" removed.`);
+                    }}
+                    className="text-gray-400 light:text-slate-500 hover:text-rose-400 font-bold ml-1"
                     title="Remove"
                   >
                     ×
@@ -750,10 +810,10 @@ export default function HomePage() {
           <div className="flex items-center gap-6 w-full lg:w-auto justify-between lg:justify-end border-t lg:border-t-0 border-[#2C0F27] light:border-pink-100 pt-4 lg:pt-0">
             <div className="text-left lg:text-right">
               <div className="text-[11px] text-gray-400 light:text-slate-500 uppercase tracking-wider">
-                Total: <span className="text-[#E0F2FE] light:text-[#C2185B] font-bold">{totalRitualMinutes} mins</span>
+                Total: <span className="text-[#E0F2FE] light:text-[#C2185B] font-bold">{ritualCart.totalMinutes} mins</span>
               </div>
               <div className="text-2xl sm:text-3xl font-bold font-serif text-[#E0F2FE] light:text-[#C2185B]">
-                {formatCurrencyINR(totalRitualPrice)}
+                {formatCurrencyINR(ritualCart.totalPrice)}
               </div>
             </div>
 
@@ -1044,30 +1104,87 @@ export default function HomePage() {
             
             {/* Service & Price Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div>
-                <label className="block text-gray-300 light:text-slate-700 font-semibold mb-2">Select Treatment / Service</label>
-                <select
-                  value={selectedService}
-                  onChange={(e) => {
-                    setSelectedService(e.target.value);
-                    const found = activeServices.find(s => s.title === e.target.value);
-                    if (found) setServicePrice(found.price);
-                  }}
-                  className="w-full px-4 py-3 bg-[#180B1B] light:bg-white border border-[#2C0F27] light:border-pink-200 rounded-2xl text-white light:text-slate-900 focus:outline-none focus:border-[#C2185B] text-xs transition-all shadow-sm"
-                >
-                  {activeServices.map(s => (
-                    <option key={s.id} value={s.title}>{s.title} — {formatCurrencyINR(s.price)}</option>
-                  ))}
-                </select>
-              </div>
+              {ritualCart.itemCount > 1 ? (
+                <div className="sm:col-span-2 p-5 rounded-3xl bg-gradient-to-br from-[#1A0A1E] to-[#120516] light:bg-pink-50/80 border border-[#C2185B]/50 shadow-lg space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <span className="px-3 py-1 rounded-full bg-[#C2185B] text-white text-[10px] font-bold uppercase tracking-wider shadow-md">
+                        Custom Ritual Package ({ritualCart.itemCount} Services)
+                      </span>
+                      <span className="text-gray-400 light:text-slate-600 text-xs font-medium">
+                        • {ritualCart.totalMinutes} mins total duration
+                      </span>
+                    </div>
 
-              <div>
-                <label className="block text-gray-300 light:text-slate-700 font-semibold mb-2">Total Estimated Investment</label>
-                <div className="px-4 py-3 bg-[#180B1B] light:bg-pink-50/60 border border-[#2C0F27] light:border-pink-200 rounded-2xl text-[#E0F2FE] light:text-[#C2185B] font-bold font-serif text-base flex items-center justify-between">
-                  <span className="truncate pr-2 text-white light:text-slate-900">{selectedService}</span>
-                  <span className="text-[#C2185B] shrink-0 font-black">{formatCurrencyINR(servicePrice)}</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={ritualCart.openDrawer}
+                        className="px-3.5 py-1.5 rounded-xl bg-white/10 light:bg-black/5 hover:bg-white/20 text-white light:text-slate-900 text-xs font-bold transition-colors flex items-center gap-1.5"
+                      >
+                        <span>Edit Services</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          ritualCart.clearCart();
+                          setSelectedService(activeServices[0]?.title || 'Precision Haircut & Style');
+                          setServicePrice(activeServices[0]?.price || 750);
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl text-gray-400 hover:text-rose-400 text-xs transition-colors"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {ritualCart.items.map((it) => (
+                      <span
+                        key={it.id}
+                        className="px-3 py-1.5 rounded-xl bg-[#230C28] light:bg-white border border-[#C2185B]/30 light:border-pink-200 text-white light:text-slate-900 text-xs font-medium flex items-center gap-2"
+                      >
+                        <span>{it.title}</span>
+                        <span className="text-[#C2185B] font-bold">({formatCurrencyINR(it.price)})</span>
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="pt-2 border-t border-[#2C0F27] light:border-pink-200 flex items-center justify-between text-xs">
+                    <span className="text-gray-400 light:text-slate-600">Combined Session Investment:</span>
+                    <span className="text-xl font-serif font-black text-[#C2185B]">
+                      {formatCurrencyINR(ritualCart.totalPrice)}
+                    </span>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-gray-300 light:text-slate-700 font-semibold mb-2">Select Treatment / Service</label>
+                    <select
+                      value={selectedService}
+                      onChange={(e) => {
+                        setSelectedService(e.target.value);
+                        const found = activeServices.find(s => s.title === e.target.value);
+                        if (found) setServicePrice(found.price);
+                      }}
+                      className="w-full px-4 py-3 bg-[#180B1B] light:bg-white border border-[#2C0F27] light:border-pink-200 rounded-2xl text-white light:text-slate-900 focus:outline-none focus:border-[#C2185B] text-xs transition-all shadow-sm"
+                    >
+                      {activeServices.map(s => (
+                        <option key={s.id} value={s.title}>{s.title} — {formatCurrencyINR(s.price)}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 light:text-slate-700 font-semibold mb-2">Total Estimated Investment</label>
+                    <div className="px-4 py-3 bg-[#180B1B] light:bg-pink-50/60 border border-[#2C0F27] light:border-pink-200 rounded-2xl text-[#E0F2FE] light:text-[#C2185B] font-bold font-serif text-base flex items-center justify-between">
+                      <span className="truncate pr-2 text-white light:text-slate-900">{selectedService}</span>
+                      <span className="text-[#C2185B] shrink-0 font-black">{formatCurrencyINR(servicePrice)}</span>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Date and Visual Time Slot Selector */}
