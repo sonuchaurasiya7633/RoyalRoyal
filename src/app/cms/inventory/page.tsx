@@ -703,29 +703,29 @@ export default function CMSInventoryPage() {
                           </div>
 
                           {/* Quick Increment/Decrement Buttons */}
-                          <div className="flex items-center gap-1 mt-2">
+                          <div className="flex items-center gap-1.5 mt-2">
                             <button
                               type="button"
                               onClick={() => handleQuickAdjust(item, -1)}
                               disabled={item.currentStock <= 0}
-                              className="px-2 py-0.5 rounded bg-black/50 hover:bg-rose-500/20 text-gray-300 hover:text-rose-300 border border-[#2C0F27] text-[10px] font-bold transition-all disabled:opacity-30"
-                              title="Deduct 1"
+                              className="px-2.5 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/50 text-[11px] font-black transition-all shadow-sm disabled:opacity-30 disabled:pointer-events-none"
+                              title="Deduct 1 unit"
                             >
                               -1
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickAdjust(item, 1)}
-                              className="px-2 py-0.5 rounded bg-black/50 hover:bg-emerald-500/20 text-gray-300 hover:text-emerald-300 border border-[#2C0F27] text-[10px] font-bold transition-all"
-                              title="Add 1"
+                              className="px-2.5 py-1 rounded-lg bg-emerald-950/70 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/50 text-[11px] font-black transition-all shadow-sm"
+                              title="Add 1 unit"
                             >
                               +1
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickAdjust(item, 5)}
-                              className="px-2 py-0.5 rounded bg-black/50 hover:bg-[#C2185B]/30 text-gray-300 hover:text-[#E0F2FE] border border-[#2C0F27] text-[10px] font-bold transition-all"
-                              title="Restock +5"
+                              className="px-2.5 py-1 rounded-lg bg-[#2D0D2E] hover:bg-[#C2185B] text-pink-300 hover:text-white border border-[#C2185B]/70 text-[11px] font-black transition-all shadow-sm shadow-[#C2185B]/20"
+                              title="Restock +5 units"
                             >
                               +5
                             </button>
@@ -779,45 +779,45 @@ export default function CMSInventoryPage() {
 
                       {/* Actions */}
                       <td className="px-5 py-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex items-center justify-end gap-2">
                           {/* Stock Action (Restock / Adjust / Transfer) */}
                           <button
                             type="button"
                             onClick={() => openStockActionModal(item, 'ADD')}
-                            className="p-1.5 rounded-lg bg-white/5 hover:bg-[#C2185B]/20 text-gray-300 hover:text-white border border-[#2C0F27] transition-all"
-                            title="Stock Movement Action (Restock, Deduct, Transfer)"
+                            className="p-2 rounded-xl bg-[#C2185B]/25 hover:bg-[#C2185B] text-pink-300 hover:text-white border border-[#C2185B]/60 shadow-sm shadow-[#C2185B]/25 transition-all hover:scale-105 active:scale-95 group"
+                            title="Adjust / Restock / Transfer Stock"
                           >
-                            <Sliders className="w-3.5 h-3.5 text-[#E0F2FE]" />
+                            <Sliders className="w-4 h-4 text-pink-300 group-hover:text-white stroke-[2.2]" />
                           </button>
 
                           {/* View Movement History */}
                           <button
                             type="button"
                             onClick={() => setHistoryModalItem(item)}
-                            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white border border-[#2C0F27] transition-all"
+                            className="p-2 rounded-xl bg-amber-500/25 hover:bg-amber-500 text-amber-300 hover:text-black border border-amber-500/60 shadow-sm shadow-amber-500/25 transition-all hover:scale-105 active:scale-95 group"
                             title="View Stock Movement Audit History"
                           >
-                            <History className="w-3.5 h-3.5 text-amber-300" />
+                            <History className="w-4 h-4 text-amber-300 group-hover:text-black stroke-[2.2]" />
                           </button>
 
                           {/* Edit Item Details */}
                           <button
                             type="button"
                             onClick={() => openEditModal(item)}
-                            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white border border-[#2C0F27] transition-all"
+                            className="p-2 rounded-xl bg-sky-500/25 hover:bg-sky-500 text-sky-300 hover:text-black border border-sky-500/60 shadow-sm shadow-sky-500/25 transition-all hover:scale-105 active:scale-95 group"
                             title="Edit Product Details"
                           >
-                            <Edit3 className="w-3.5 h-3.5 text-sky-400" />
+                            <Edit3 className="w-4 h-4 text-sky-300 group-hover:text-black stroke-[2.2]" />
                           </button>
 
                           {/* Delete Item */}
                           <button
                             type="button"
                             onClick={() => handleDeleteItem(item)}
-                            className="p-1.5 rounded-lg bg-white/5 hover:bg-rose-500/20 text-gray-400 hover:text-rose-400 border border-[#2C0F27] transition-all"
+                            className="p-2 rounded-xl bg-rose-500/25 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/60 shadow-sm shadow-rose-500/25 transition-all hover:scale-105 active:scale-95 group"
                             title="Delete Product"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4 text-rose-300 group-hover:text-white stroke-[2.2]" />
                           </button>
                         </div>
                       </td>
