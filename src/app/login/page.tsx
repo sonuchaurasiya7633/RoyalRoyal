@@ -4,14 +4,17 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { User, Mail, ArrowRight, CheckCircle2, Shield, Sparkles } from 'lucide-react';
+import { User, Mail, ArrowRight, CheckCircle2, Shield, Sparkles, Lock, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 
 export default function CustomerLoginPage() {
   const router = useRouter();
   const { loginCustomer, loginDemoCustomer, loginWithGoogleFirebase } = useApp();
 
+  const [loginMethod, setLoginMethod] = useState<'PASSWORD' | 'OTP'>('PASSWORD');
   const [email, setEmail] = useState('demo@rohitroyal.com');
+  const [password, setPassword] = useState('Password@123');
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('Demo VIP Guest');
   const [isOtpMode, setIsOtpMode] = useState(false);
   const [otp, setOtp] = useState('8899');
@@ -35,6 +38,16 @@ export default function CustomerLoginPage() {
   const handleDemoSignIn = () => {
     loginDemoCustomer();
     router.push('/');
+  };
+
+  const handlePasswordSignIn = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim()) return;
+    setIsLoading(true);
+    setTimeout(() => {
+      loginCustomer(email);
+      router.push('/');
+    }, 400);
   };
 
   const handleSendOtp = (e: React.FormEvent) => {
@@ -97,8 +110,8 @@ export default function CustomerLoginPage() {
               </span>
             </div>
             <div className="text-[11px] text-gray-200 space-y-0.5">
-              <p>• <strong>User ID / Name:</strong> Demo VIP Guest</p>
-              <p>• <strong>Email:</strong> demo@rohitroyal.com</p>
+              <p>• <strong>User ID:</strong> demo@rohitroyal.com</p>
+              <p>• <strong>Password:</strong> Password@123</p>
             </div>
             <button
               type="button"
@@ -106,16 +119,9 @@ export default function CustomerLoginPage() {
               className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#E91E63] via-[#C2185B] to-[#880E4F] hover:from-[#C2185B] hover:to-[#880E4F] text-white font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-[#C2185B]/30 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center justify-center gap-2"
             >
               <User className="w-3.5 h-3.5 text-[#E0F2FE]" />
-              <span>Instant Login as Demo Guest</span>
+              <span>Instant 1-Click Demo Login</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
-          </div>
-
-          <div className="relative flex items-center justify-center">
-            <div className="border-t border-[#162744] light:border-slate-200 w-full" />
-            <span className="bg-[#050B14] light:bg-white px-3 text-[11px] text-gray-400 light:text-slate-500 uppercase tracking-widest font-semibold shrink-0">
-              Or Use Your Own Account
-            </span>
           </div>
 
           {/* Primary Action: Firebase Google Sign-In */}
@@ -123,7 +129,7 @@ export default function CustomerLoginPage() {
             type="button"
             onClick={handleGoogleSignIn}
             disabled={isGoogleLoading}
-            className="w-full py-3.5 px-4 rounded-2xl bg-[#0B172B] light:bg-white border border-[#183159] light:border-slate-300 text-white light:text-slate-800 text-xs font-bold hover:border-[#00D2FF] light:hover:border-blue-500 transition-all flex items-center justify-center gap-3 shadow-md hover:scale-[1.01] active:scale-[0.99] group"
+            className="w-full py-3 px-4 rounded-2xl bg-[#0B172B] light:bg-white border border-[#183159] light:border-slate-300 text-white light:text-slate-800 text-xs font-bold hover:border-[#00D2FF] light:hover:border-blue-500 transition-all flex items-center justify-center gap-3 shadow-md hover:scale-[1.01] active:scale-[0.99] group"
           >
             {/* Google Colorful G Icon */}
             <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
@@ -147,36 +153,40 @@ export default function CustomerLoginPage() {
             <span>{isGoogleLoading ? 'Connecting to Firebase Google Auth...' : 'Continue with Google'}</span>
           </button>
 
-          {/* Divider */}
-          <div className="relative flex items-center justify-center">
-            <div className="border-t border-[#162744] light:border-slate-200 w-full" />
-            <span className="bg-[#050B14] light:bg-white px-3 text-[11px] text-gray-500 light:text-slate-400 uppercase tracking-widest font-semibold shrink-0">
-              Or continue with OTP
-            </span>
+          {/* Login Method Toggle: Password vs OTP */}
+          <div className="grid grid-cols-2 p-1 bg-[#09121F] light:bg-slate-100 rounded-xl border border-white/10 light:border-slate-300 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setLoginMethod('PASSWORD')}
+              className={`py-2 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                loginMethod === 'PASSWORD'
+                  ? 'bg-gradient-to-r from-[#00D2FF] to-[#0066FF] text-white shadow-md'
+                  : 'text-gray-400 light:text-slate-600 hover:text-white'
+              }`}
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>Password Login</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLoginMethod('OTP')}
+              className={`py-2 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                loginMethod === 'OTP'
+                  ? 'bg-gradient-to-r from-[#00D2FF] to-[#0066FF] text-white shadow-md'
+                  : 'text-gray-400 light:text-slate-600 hover:text-white'
+              }`}
+            >
+              <Shield className="w-3.5 h-3.5" />
+              <span>OTP Verification</span>
+            </button>
           </div>
 
-          {!isOtpMode ? (
-            <form onSubmit={handleSendOtp} className="space-y-4 text-xs">
+          {/* Form 1: Password Login */}
+          {loginMethod === 'PASSWORD' && (
+            <form onSubmit={handlePasswordSignIn} className="space-y-4 text-xs">
               <div>
                 <label className="block text-gray-300 light:text-slate-700 font-semibold mb-1.5">
-                  Your Full Name
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-gray-400 absolute left-3.5 top-3" />
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                    placeholder="e.g. Sonu Kumar"
-                    className="w-full pl-10 pr-4 py-2.5 bg-[#0A1322] light:bg-slate-50 border border-[#162744] light:border-slate-300 rounded-xl text-white light:text-slate-900 focus:outline-none focus:border-[#00D2FF] transition-all"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-gray-300 light:text-slate-700 font-semibold mb-1.5">
-                  Email Address / Mobile Number
+                  Email Address / User ID
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-3" />
@@ -185,9 +195,45 @@ export default function CustomerLoginPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    placeholder="name@example.com"
+                    placeholder="demo@rohitroyal.com"
                     className="w-full pl-10 pr-4 py-2.5 bg-[#0A1322] light:bg-slate-50 border border-[#162744] light:border-slate-300 rounded-xl text-white light:text-slate-900 focus:outline-none focus:border-[#00D2FF] transition-all"
                   />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-gray-300 light:text-slate-700 font-semibold">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmail('demo@rohitroyal.com');
+                      setPassword('Password@123');
+                    }}
+                    className="text-[10px] text-amber-400 hover:underline font-bold"
+                  >
+                    Auto-Fill Test Creds
+                  </button>
+                </div>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-3" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    placeholder="Password@123"
+                    className="w-full pl-10 pr-10 py-2.5 bg-[#0A1322] light:bg-slate-50 border border-[#162744] light:border-slate-300 rounded-xl text-white light:text-slate-900 focus:outline-none focus:border-[#00D2FF] transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3.5 top-3 text-gray-400 hover:text-white"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 
@@ -197,54 +243,112 @@ export default function CustomerLoginPage() {
                 className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#00D2FF] via-[#0088FF] to-[#0055FF] text-white font-extrabold text-xs uppercase tracking-wider hover:opacity-95 shadow-lg shadow-[#0066FF]/40 transition-all flex items-center justify-center gap-2 mt-2"
               >
                 {isLoading ? (
-                  <span>Sending Verification Code...</span>
+                  <span>Signing In...</span>
                 ) : (
                   <>
-                    <span>Proceed with OTP Verification</span>
+                    <span>Sign In to VIP Account</span>
                     <ArrowRight className="w-4 h-4 stroke-[2.5]" />
                   </>
                 )}
               </button>
             </form>
-          ) : (
-            <form onSubmit={handleVerifyOtp} className="space-y-4 text-xs">
-              <div className="p-3 bg-[#0066FF]/15 light:bg-blue-50 border border-[#00D2FF]/40 light:border-blue-200 rounded-xl text-[#00D2FF] light:text-blue-700 text-[11px] flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#00D2FF] shrink-0" />
-                <span>Verification code sent to <strong>{email}</strong> (Demo OTP: 8899)</span>
-              </div>
+          )}
 
-              <div>
-                <label className="block text-gray-300 light:text-slate-700 font-semibold mb-1.5">
-                  Enter 4-Digit OTP
-                </label>
-                <input
-                  type="text"
-                  maxLength={4}
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  required
-                  placeholder="8899"
-                  className="w-full text-center tracking-[0.5em] text-lg font-bold py-2.5 bg-[#0A1322] light:bg-slate-50 border border-[#162744] light:border-slate-300 rounded-xl text-white light:text-slate-900 focus:outline-none focus:border-[#00D2FF]"
-                />
-              </div>
+          {/* Form 2: OTP Login */}
+          {loginMethod === 'OTP' && (
+            <>
+              {!isOtpMode ? (
+                <form onSubmit={handleSendOtp} className="space-y-4 text-xs">
+                  <div>
+                    <label className="block text-gray-300 light:text-slate-700 font-semibold mb-1.5">
+                      Your Full Name
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-gray-400 absolute left-3.5 top-3" />
+                      <input
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        required
+                        placeholder="e.g. Demo VIP Guest"
+                        className="w-full pl-10 pr-4 py-2.5 bg-[#0A1322] light:bg-slate-50 border border-[#162744] light:border-slate-300 rounded-xl text-white light:text-slate-900 focus:outline-none focus:border-[#00D2FF] transition-all"
+                      />
+                    </div>
+                  </div>
 
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="flex-1 py-3 rounded-full bg-gradient-to-r from-[#00D2FF] via-[#0088FF] to-[#0055FF] text-white font-extrabold text-xs uppercase tracking-wider hover:opacity-95 shadow-lg transition-all"
-                >
-                  {isLoading ? 'Confirming...' : 'Verify & Enter Profile'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsOtpMode(false)}
-                  className="px-5 py-3 rounded-full bg-[#0A1322] light:bg-slate-100 border border-[#162744] light:border-slate-300 text-gray-300 light:text-slate-700 text-xs font-semibold"
-                >
-                  Back
-                </button>
-              </div>
-            </form>
+                  <div>
+                    <label className="block text-gray-300 light:text-slate-700 font-semibold mb-1.5">
+                      Email Address / Mobile Number
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-3" />
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        placeholder="demo@rohitroyal.com"
+                        className="w-full pl-10 pr-4 py-2.5 bg-[#0A1322] light:bg-slate-50 border border-[#162744] light:border-slate-300 rounded-xl text-white light:text-slate-900 focus:outline-none focus:border-[#00D2FF] transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#00D2FF] via-[#0088FF] to-[#0055FF] text-white font-extrabold text-xs uppercase tracking-wider hover:opacity-95 shadow-lg shadow-[#0066FF]/40 transition-all flex items-center justify-center gap-2 mt-2"
+                  >
+                    {isLoading ? (
+                      <span>Sending Verification Code...</span>
+                    ) : (
+                      <>
+                        <span>Proceed with OTP Verification</span>
+                        <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                      </>
+                    )}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleVerifyOtp} className="space-y-4 text-xs">
+                  <div className="p-3 bg-[#0066FF]/15 light:bg-blue-50 border border-[#00D2FF]/40 light:border-blue-200 rounded-xl text-[#00D2FF] light:text-blue-700 text-[11px] flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#00D2FF] shrink-0" />
+                    <span>Verification code sent to <strong>{email}</strong> (Demo OTP: 8899)</span>
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 light:text-slate-700 font-semibold mb-1.5">
+                      Enter 4-Digit OTP
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={4}
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value)}
+                      required
+                      placeholder="8899"
+                      className="w-full text-center tracking-[0.5em] text-lg font-bold py-2.5 bg-[#0A1322] light:bg-slate-50 border border-[#162744] light:border-slate-300 rounded-xl text-white light:text-slate-900 focus:outline-none focus:border-[#00D2FF]"
+                    />
+                  </div>
+
+                  <div className="flex gap-2 pt-2">
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="flex-1 py-3 rounded-full bg-gradient-to-r from-[#00D2FF] via-[#0088FF] to-[#0055FF] text-white font-extrabold text-xs uppercase tracking-wider hover:opacity-95 shadow-lg transition-all"
+                    >
+                      {isLoading ? 'Confirming...' : 'Verify & Enter Profile'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsOtpMode(false)}
+                      className="px-5 py-3 rounded-full bg-[#0A1322] light:bg-slate-100 border border-[#162744] light:border-slate-300 text-gray-300 light:text-slate-700 text-xs font-semibold"
+                    >
+                      Back
+                    </button>
+                  </div>
+                </form>
+              )}
+            </>
           )}
 
           <div className="pt-2 text-center text-[11px] text-gray-400 light:text-slate-500">

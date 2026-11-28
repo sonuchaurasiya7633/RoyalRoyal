@@ -490,14 +490,16 @@ export default function HomePage() {
           ========================================================= */}
       <section className="relative min-h-screen lg:h-screen lg:max-h-[100dvh] w-full flex flex-col justify-between items-center px-3 sm:px-6 lg:px-8 pt-20 sm:pt-24 pb-4 sm:pb-6 overflow-hidden z-10">
         
-        {/* Luxury Salon Hero Background — Positioned cleanly below navbar with controlled height */}
+        {/* Luxury Salon Hero Background — Tailored for Mobile & Desktop */}
         <div
-          className="absolute top-20 sm:top-24 inset-x-0 bottom-0 w-full h-[calc(100%-5rem)] sm:h-[calc(100%-6rem)] bg-cover bg-no-repeat transition-all duration-700 pointer-events-none"
+          className="absolute top-16 sm:top-24 inset-x-0 w-full h-[290px] sm:h-[380px] lg:h-[calc(100%-6rem)] bg-cover bg-top lg:bg-center bg-no-repeat transition-all duration-700 pointer-events-none"
           style={{
             backgroundImage: `url('${activeHero?.backgroundUrl || '/images/hero-banner.png'}')`,
-            backgroundPosition: 'center top',
           }}
-        />
+        >
+          {/* Subtle bottom fade mask on mobile so it seamlessly blends into the rest of the dark hero */}
+          <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-[#050B14] lg:hidden" />
+        </div>
 
         {/* Center Live Interactive Geometric Canvas Animation — Height: 75vh-80vh, Width: 100% */}
         <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 w-full h-[70vh] sm:h-[80vh] flex items-center justify-center pointer-events-none z-10 overflow-hidden">
