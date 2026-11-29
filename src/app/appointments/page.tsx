@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/context/AppContext';
 import { formatCurrencyINR } from '@/lib/utils';
@@ -9,15 +9,59 @@ import LiveBookingTracker from '@/components/LiveBookingTracker';
 import {
   Calendar, Clock, MapPin, Phone, CreditCard, AlertCircle,
   CheckCircle2, XCircle, RotateCcw, MessageSquare, ChevronRight,
-  ShieldAlert, Sparkles
+  ShieldAlert, Sparkles, Search, RefreshCw
 } from 'lucide-react';
 
 export default function AppointmentsPage() {
-  const { appointments, currentUser, cancelAppointment } = useApp();
+  const { appointments, currentUser, cancelAppointment, refreshBookings } = useApp();
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
+  const [lastRef, setLastRef] = useState<string | null>(null);
+  const [manualQuery, setManualQuery] = useState<string>('');
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Filter appointments for current customer
-  const userAppointments = currentUser ? appointments.filter(a => a.userId === currentUser.id) : [];
+  useEffect(() => {
+    refreshBookings?.();
+    if (typeof window !== 'undefined') {
+      const ref = localStorage.getItem('rr_customer_last_booking_ref');
+      if (ref) setLastRef(ref);
+    }
+  }, []);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshBookings?.();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  // Robust matching: by userId, email, phone, stored last booking ref, or manual search
+  const userAppointments = appointments.filter(a => {
+    if (manualQuery.trim()) {
+      const q = manualQuery.trim().toLowerCase();
+      return (
+        a.appointmentNumber?.toLowerCase().includes(q) ||
+        a.id?.toLowerCase().includes(q) ||
+        (a.customerPhone && a.customerPhone.includes(q)) ||
+        (a.customerEmail && a.customerEmail.toLowerCase().includes(q))
+      );
+    }
+
+    if (currentUser) {
+      if (a.userId === currentUser.id) return true;
+      if (currentUser.email && a.customerEmail && a.customerEmail.toLowerCase() === currentUser.email.toLowerCase()) return true;
+      if (currentUser.phone && a.customerPhone) {
+        const cleanA = a.customerPhone.replace(/\D/g, '').slice(-10);
+        const cleanUser = currentUser.phone.replace(/\D/g, '').slice(-10);
+        if (cleanA && cleanUser && cleanA === cleanUser) return true;
+      }
+    }
+
+    if (lastRef && (a.appointmentNumber === lastRef || a.id === lastRef)) return true;
+
+    return false;
+  });
 
   const filtered = filterStatus === 'ALL'
     ? userAppointments
@@ -61,10 +105,33 @@ export default function AppointmentsPage() {
         </Link>
       </div>
 
-      {/* Live Suite Tracking Card (Requirement 8) */}
-      {(userAppointments.find(a => a.status === 'CONFIRMED' || a.status === 'PENDING') || appointments[0]) && (
+      {/* Search & Lookup by Booking Ref / Phone */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#180B1B]/80 light:bg-pink-50/50 p-4 rounded-2xl border border-[#2C0F27] light:border-pink-200">
+        <div className="relative w-full sm:w-96">
+          <Search className="w-4 h-4 text-[#C2185B] absolute left-3.5 top-3" />
+          <input
+            type="text"
+            placeholder="Find by Booking ID (e.g. RR-2026-XXXX) or Phone..."
+            value={manualQuery}
+            onChange={(e) => setManualQuery(e.target.value)}
+            className="w-full pl-10 pr-4 py-2 bg-[#0E0610] light:bg-white border border-[#2C0F27] light:border-pink-200 rounded-xl text-xs text-white light:text-slate-900 focus:outline-none focus:border-[#C2185B]"
+          />
+        </div>
+
+        <button
+          onClick={handleRefresh}
+          disabled={isRefreshing}
+          className="px-4 py-2 rounded-xl bg-[#2C0F27]/60 hover:bg-[#2C0F27] border border-[#C2185B]/40 text-xs text-white font-medium flex items-center gap-2 transition-all self-end sm:self-auto disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 text-[#E0F2FE] ${isRefreshing ? 'animate-spin' : ''}`} />
+          <span>{isRefreshing ? 'Syncing...' : 'Refresh Appointments'}</span>
+        </button>
+      </div>
+
+      {/* Live Suite Tracking Card */}
+      {(userAppointments.find(a => a.status === 'CONFIRMED' || a.status === 'PENDING') || userAppointments[0]) && (
         <LiveBookingTracker
-          appointment={userAppointments.find(a => a.status === 'CONFIRMED' || a.status === 'PENDING') || appointments[0]}
+          appointment={userAppointments.find(a => a.status === 'CONFIRMED' || a.status === 'PENDING') || userAppointments[0]}
         />
       )}
 

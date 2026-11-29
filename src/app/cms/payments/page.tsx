@@ -331,8 +331,8 @@ export default function CMSPaymentsPage() {
 
       {/* Transactions Table */}
       <div className="bg-white dark:bg-[#161616] rounded-2xl border border-neutral-200 dark:border-neutral-800 overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full text-left text-xs sm:text-sm min-w-[750px]">
             <thead className="bg-neutral-50 dark:bg-neutral-900/60 border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 text-[11px] uppercase tracking-wider">
               <tr>
                 <th className="px-5 py-3.5">Booking & Customer</th>

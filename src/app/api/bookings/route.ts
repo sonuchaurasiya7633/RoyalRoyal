@@ -52,8 +52,17 @@ export async function POST(req: NextRequest) {
     const bookingRef = body.bookingReference || body.bookingId || `RR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     if (BookingModel) {
-      // Slot collision check: prevent double booking on the same date and slot
+      // Idempotency check: if this bookingReference already exists, safely return it
+      const existingByRef = await BookingModel.findOne({
+        $or: [{ bookingReference: bookingRef }, { bookingId: bookingRef }]
+      });
+      if (existingByRef) {
+        return NextResponse.json({ success: true, booking: existingByRef });
+      }
+
+      // Slot collision check: prevent double booking by other bookings on the same date and slot
       const collision = await BookingModel.findOne({
+        bookingReference: { $ne: bookingRef },
         $or: [
           { date: bookingDate, time: bookingTime },
           { scheduledDate: bookingDate, timeSlot: bookingTime }

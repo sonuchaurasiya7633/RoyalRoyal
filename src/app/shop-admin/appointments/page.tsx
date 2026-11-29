@@ -1,17 +1,31 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '@/context/AppContext';
 import { formatCurrencyINR } from '@/lib/utils';
 import {
   Calendar, Clock, Check, XCircle, CheckCircle2, Search,
-  Filter, Phone, Mail, User, AlertCircle, FileText
+  Filter, Phone, Mail, User, AlertCircle, FileText, RefreshCw
 } from 'lucide-react';
 
 export default function ShopAdminAppointmentsPage() {
-  const { salons, appointments, updateAppointmentStatus } = useApp();
+  const { salons, appointments, updateAppointmentStatus, refreshBookings } = useApp();
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const mySalon = salons[0];
-  const salonAppointments = appointments.filter(a => a.salonId === mySalon?.id);
+  const salonAppointments = appointments.filter(a => !a.salonId || a.salonId === mySalon?.id || a.salonId === 'salon-cp-1' || a.salonId === 'salon-1');
+
+  useEffect(() => {
+    refreshBookings?.();
+  }, []);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshBookings?.();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');

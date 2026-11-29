@@ -163,18 +163,50 @@ html.light .electric-gradient-text {
 }
 
 /* Scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(194, 24, 91, 0.4) transparent;
+}
+html.light * {
+  scrollbar-color: rgba(194, 24, 91, 0.25) transparent;
+}
 ::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--background);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2C0F27;
+  background: rgba(194, 24, 91, 0.35);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #C2185B;
+}
+html.light ::-webkit-scrollbar-thumb {
+  background: rgba(194, 24, 91, 0.2);
+}
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(194, 24, 91, 0.4);
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(194, 24, 91, 0.5);
+}
+html.light .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
 }
 
 /* ========================================================

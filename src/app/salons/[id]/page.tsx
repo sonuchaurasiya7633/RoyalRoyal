@@ -111,7 +111,7 @@ export default function SalonDetailPage() {
               totalAmount,
               tokenAmount: paymentMethod === 'TOKEN_ADVANCE' ? tokenAmount : 0,
               balanceDue,
-              status: 'CONFIRMED' as const,
+              status: 'PENDING' as const,
               paymentStatus: (paymentMethod === 'TOKEN_ADVANCE' ? 'PARTIALLY_PAID' : 'PAID') as any,
               paymentMethod,
               razorpayOrderId: paymentDetails.razorpayOrderId || `order_RR_${Date.now().toString(36)}`,
@@ -120,27 +120,6 @@ export default function SalonDetailPage() {
             };
 
             const created = createAppointment(bookedData);
-
-            // Notify backend API to emit SSE alert & ring notification bell continuously
-            fetch('/api/bookings', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                customerName,
-                customerEmail,
-                customerPhone,
-                serviceName: selectedServices.map(s => s.name).join(', '),
-                price: totalAmount,
-                tokenAmount: paymentMethod === 'TOKEN_ADVANCE' ? tokenAmount : 0,
-                balanceDue,
-                date: selectedDate,
-                time: selectedTimeSlot,
-                stylist: 'Rohit Sharma (Master Artisan)',
-                paymentMethod,
-                customerNotes: specialNotes
-              })
-            }).catch(() => {});
-
             setIsSubmitting(false);
             setBookingSuccessModal(created);
           },
@@ -176,32 +155,13 @@ export default function SalonDetailPage() {
           durationMinutes: s.durationMinutes
         })),
         totalAmount,
-        status: 'CONFIRMED' as const,
+        status: 'PENDING' as const,
         paymentStatus: 'PENDING' as const,
         paymentMethod: 'PAY_AT_SALON' as const,
         specialNotes
       };
 
       const created = createAppointment(bookedData);
-
-      // Notify backend API to emit SSE alert & ring notification bell continuously
-      fetch('/api/bookings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerName,
-          customerEmail,
-          customerPhone,
-          serviceName: selectedServices.map(s => s.name).join(', '),
-          price: totalAmount,
-          date: selectedDate,
-          time: selectedTimeSlot,
-          stylist: 'Rohit Sharma (Master Artisan)',
-          paymentMethod: 'PAY_AT_SALON',
-          customerNotes: specialNotes
-        })
-      }).catch(() => {});
-
       setIsSubmitting(false);
       setBookingSuccessModal(created);
     }

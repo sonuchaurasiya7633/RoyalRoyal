@@ -20,7 +20,7 @@ const STYLIST_OPTIONS = [
 ];
 
 export default function CMSBookingsPage() {
-  const { appointments, updateAppointmentStatus, extendAppointmentTime, markAppointmentViewed } = useApp();
+  const { appointments, updateAppointmentStatus, extendAppointmentTime, markAppointmentViewed, refreshBookings } = useApp();
   const toast = useToast();
   
   const [search, setSearch] = useState('');
@@ -34,6 +34,39 @@ export default function CMSBookingsPage() {
   const [rescheduleSlot, setRescheduleSlot] = useState('');
   const [assignedStaff, setAssignedStaff] = useState('');
   const [isActionLoading, setIsActionLoading] = useState(false);
+
+  // Sync from MongoDB on mount and listen to realtime SSE events
+  useEffect(() => {
+    refreshBookings?.();
+
+    let eventSource: EventSource | null = null;
+    try {
+      eventSource = new EventSource('/api/realtime/events');
+      eventSource.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload?.type === 'CONNECTED') return;
+          refreshBookings?.();
+        } catch {}
+      };
+    } catch {}
+
+    return () => {
+      if (eventSource) eventSource.close();
+    };
+  }, []);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshBookings?.();
+      toast.success('Synced with MongoDB', 'Bookings list is now fully up to date.');
+    } catch (e: any) {
+      toast.error('Sync Error', 'Could not refresh bookings from server.');
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const todayStr = new Date().toISOString().split('T')[0];
 
@@ -176,13 +209,22 @@ export default function CMSBookingsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-serif font-black text-white">Booking Operations & Concierge</h1>
-          <p className="text-xs text-gray-400 mt-1">Real-time MongoDB booking records, operational status progression, and slot management</p>
+          <h1 className="text-xl sm:text-2xl font-serif font-black text-white light:text-slate-900">Booking Operations & Concierge</h1>
+          <p className="text-xs text-gray-400 light:text-slate-600 mt-1">Real-time MongoDB booking records, operational status progression, and slot management</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="px-3.5 py-2 rounded-xl bg-[#12181A] light:bg-white border border-[#202E33] light:border-slate-300 hover:border-emerald-500 text-gray-200 light:text-slate-800 text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+            title="Refresh bookings live from MongoDB"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-emerald-400 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span>{isRefreshing ? 'Syncing...' : 'Sync MongoDB'}</span>
+          </button>
           <button
             onClick={exportCSV}
-            className="px-3.5 py-2 rounded-xl bg-[#12181A] border border-[#202E33] hover:border-amber-500 text-gray-200 text-xs font-bold transition-all flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-xl bg-[#12181A] light:bg-white border border-[#202E33] light:border-slate-300 hover:border-amber-500 text-gray-200 light:text-slate-800 text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
           >
             <Download className="w-3.5 h-3.5 text-amber-500" />
             <span>Export CSV</span>
@@ -204,7 +246,7 @@ export default function CMSBookingsPage() {
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
               dateQuickFilter === tab.key
                 ? 'bg-[#C2185B] text-white shadow-md'
-                : 'bg-[#0D1214] border border-[#1A2426] text-gray-400 hover:text-white'
+                : 'bg-[#0D1214] light:bg-white border border-[#1A2426] light:border-slate-300 text-gray-400 light:text-slate-700 hover:text-white light:hover:text-black shadow-sm'
             }`}
           >
             {tab.label}
@@ -215,19 +257,19 @@ export default function CMSBookingsPage() {
       {/* Search and Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-gray-500 absolute left-3.5 top-3.5" />
+          <Search className="w-4 h-4 text-gray-500 light:text-slate-400 absolute left-3.5 top-3.5" />
           <input
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search by client name, mobile, email or reference ID..."
-            className="w-full pl-10 pr-4 py-2.5 bg-[#0D1214] border border-[#1A2426] rounded-xl text-xs text-white focus:outline-none focus:border-[#C2185B]"
+            className="w-full pl-10 pr-4 py-2.5 bg-[#0D1214] light:bg-white border border-[#1A2426] light:border-slate-300 rounded-xl text-xs text-white light:text-slate-900 placeholder-gray-500 light:placeholder-slate-400 focus:outline-none focus:border-[#C2185B] shadow-sm"
           />
         </div>
         <select
           value={statusFilter}
           onChange={e => setStatusFilter(e.target.value)}
-          className="px-3.5 py-2.5 bg-[#0D1214] border border-[#1A2426] rounded-xl text-xs text-white focus:outline-none focus:border-[#C2185B]"
+          className="px-3.5 py-2.5 bg-[#0D1214] light:bg-white border border-[#1A2426] light:border-slate-300 rounded-xl text-xs text-white light:text-slate-900 focus:outline-none focus:border-[#C2185B] shadow-sm"
         >
           <option value="ALL">All Statuses ({filtered.length})</option>
           <option value="PENDING">Pending Approval</option>
@@ -241,11 +283,11 @@ export default function CMSBookingsPage() {
       </div>
 
       {/* Bookings Table */}
-      <div className="bg-[#0D1214] border border-[#1A2426] rounded-2xl overflow-hidden shadow-lg">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+      <div className="bg-[#0D1214] light:bg-white border border-[#1A2426] light:border-slate-200 rounded-2xl overflow-hidden shadow-lg">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full text-left text-xs min-w-[800px]">
             <thead>
-              <tr className="border-b border-[#1A2426] text-gray-500 bg-[#0A0E10]">
+              <tr className="border-b border-[#1A2426] light:border-slate-200 text-gray-500 light:text-slate-600 bg-[#0A0E10] light:bg-slate-100 font-semibold uppercase text-[10px] tracking-wider">
                 <th className="p-4">Reference</th>
                 <th className="p-4">Customer</th>
                 <th className="p-4">Date & Slot</th>
@@ -256,47 +298,47 @@ export default function CMSBookingsPage() {
                 <th className="p-4 text-right">Concierge Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#162022]">
+            <tbody className="divide-y divide-[#162022] light:divide-slate-200">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-gray-500">
+                  <td colSpan={8} className="p-8 text-center text-gray-500 light:text-slate-500">
                     No bookings found matching current filters.
                   </td>
                 </tr>
               ) : (
                 filtered.map(apt => (
-                  <tr key={apt.id} className="hover:bg-[#12181A] transition-colors">
-                    <td className="p-4 font-mono font-bold text-[#E0F2FE]">
+                  <tr key={apt.id} className="hover:bg-[#12181A] light:hover:bg-slate-50 transition-colors">
+                    <td className="p-4 font-mono font-bold text-[#E0F2FE] light:text-[#C2185B]">
                       {apt.appointmentNumber}
                       {!apt.isViewedByAdmin && apt.status === 'PENDING' && (
-                        <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400 text-[9px] font-extrabold uppercase animate-pulse">
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-rose-500/20 light:bg-rose-100 text-rose-400 light:text-rose-700 text-[9px] font-extrabold uppercase animate-pulse">
                           New
                         </span>
                       )}
                     </td>
                     <td className="p-4">
-                      <p className="font-semibold text-white">{apt.customerName}</p>
-                      <p className="text-[10px] text-gray-400">{apt.customerPhone || apt.customerEmail}</p>
+                      <p className="font-semibold text-white light:text-slate-900">{apt.customerName}</p>
+                      <p className="text-[10px] text-gray-400 light:text-slate-500">{apt.customerPhone || apt.customerEmail}</p>
                     </td>
-                    <td className="p-4 text-gray-300">
-                      <span className="font-medium text-white">{apt.date}</span>
-                      <span className="block text-[11px] text-amber-400 font-mono">{apt.timeSlot}</span>
+                    <td className="p-4 text-gray-300 light:text-slate-700">
+                      <span className="font-medium text-white light:text-slate-900">{apt.date}</span>
+                      <span className="block text-[11px] text-amber-400 light:text-amber-700 font-mono">{apt.timeSlot}</span>
                     </td>
                     <td className="p-4">
                       {apt.paymentMethod === 'ONLINE_RAZORPAY' ? (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-400/15 text-emerald-400 font-bold text-[10px]">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-400/15 light:bg-emerald-100 text-emerald-400 light:text-emerald-800 font-bold text-[10px]">
                           100% Paid (Razorpay)
                         </span>
                       ) : (
                         <div>
-                          <span className="px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-400 font-bold text-[10px]">
+                          <span className="px-2 py-0.5 rounded-full bg-amber-400/15 light:bg-amber-100 text-amber-400 light:text-amber-800 font-bold text-[10px]">
                             Pay After Service
                           </span>
-                          <p className="text-[10px] text-gray-400 mt-0.5">Collect: ₹{apt.totalAmount}</p>
+                          <p className="text-[10px] text-gray-400 light:text-slate-500 mt-0.5">Collect: ₹{apt.totalAmount}</p>
                         </div>
                       )}
                     </td>
-                    <td className="p-4 font-bold text-white">
+                    <td className="p-4 font-bold text-white light:text-slate-900">
                       {formatCurrencyINR(apt.totalAmount)}
                     </td>
                     <td className="p-4">

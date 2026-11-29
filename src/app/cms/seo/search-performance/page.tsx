@@ -132,8 +132,8 @@ export default function CMSSearchPerformancePage() {
           <span className="text-[11px] text-gray-500">Google India (en-IN)</span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full text-left text-xs min-w-[650px]">
             <thead>
               <tr className="border-b border-[#1A2426] text-gray-400">
                 <th className="pb-3 font-semibold">Search Query / Keyword</th>

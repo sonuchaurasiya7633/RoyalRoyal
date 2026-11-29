@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '@/context/AppContext';
 import { useToast } from '@/context/ToastContext';
 import { 
@@ -12,12 +12,43 @@ import { formatCurrencyINR } from '@/lib/utils';
 import { Appointment } from '@/types';
 
 export default function CMSCalendarPage() {
-  const { appointments, updateAppointmentStatus } = useApp();
+  const { appointments, updateAppointmentStatus, refreshBookings } = useApp();
   const toast = useToast();
 
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [stylistFilter, setStylistFilter] = useState('ALL');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  useEffect(() => {
+    refreshBookings?.();
+
+    let eventSource: EventSource | null = null;
+    try {
+      eventSource = new EventSource('/api/realtime/events');
+      eventSource.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload?.type === 'CONNECTED') return;
+          refreshBookings?.();
+        } catch {}
+      };
+    } catch {}
+
+    return () => {
+      if (eventSource) eventSource.close();
+    };
+  }, []);
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshBookings?.();
+      toast.success('Calendar Refreshed', 'Appointments synchronized with MongoDB.');
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   // Map live appointments for selected date
   const dateAppointments = appointments.filter(a => a.date === selectedDate);
@@ -77,6 +108,16 @@ export default function CMSCalendarPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="px-3.5 py-2 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl text-xs font-semibold text-neutral-900 dark:text-white hover:border-amber-500 flex items-center gap-1.5 transition-all disabled:opacity-50"
+            title="Sync appointments with MongoDB"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-amber-500 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span>{isRefreshing ? 'Syncing...' : 'Sync MongoDB'}</span>
+          </button>
+
           <input
             type="date"
             value={selectedDate}
@@ -99,7 +140,7 @@ export default function CMSCalendarPage() {
       </div>
 
       {/* Timeline Schedule Grid */}
-      <div className="bg-white dark:bg-[#161616] rounded-2xl border border-neutral-200 dark:border-neutral-800 p-6 shadow-sm">
+      <div className="bg-white dark:bg-[#161616] rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 sm:p-6 shadow-sm overflow-x-auto w-full">
         <div className="flex items-center justify-between mb-4 pb-3 border-b border-neutral-100 dark:border-neutral-800">
           <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
             Schedule for {new Date(selectedDate).toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}

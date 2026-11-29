@@ -42,7 +42,8 @@ interface AppContextType {
   deleteService: (id: string) => void;
 
   // Appointment methods
-  createAppointment: (appointmentData: Omit<Appointment, 'id' | 'appointmentNumber' | 'createdAt' | 'updatedAt'>) => Appointment;
+  createAppointment: (appointmentData: Omit<Appointment, 'id' | 'appointmentNumber' | 'createdAt' | 'updatedAt'> & { bookingReference?: string; tokenAmount?: number; balanceDue?: number }) => Appointment;
+  refreshBookings: () => Promise<void>;
   updateAppointmentStatus: (id: string, status: Appointment['status']) => void;
   extendAppointmentTime: (id: string, additionalMinutes: number, customTimeSlot?: string) => void;
   markAppointmentViewed: (id: string) => void;
@@ -72,13 +73,62 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [salons, setSalons] = useState<Salon[]>(INITIAL_SALONS);
   const [services, setServices] = useState<SalonService[]>(INITIAL_SERVICES);
   const [categories] = useState<ServiceCategory[]>(INITIAL_CATEGORIES);
-  const [appointments, setAppointments] = useState<Appointment[]>(INITIAL_APPOINTMENTS);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [complaints, setComplaints] = useState<Complaint[]>(INITIAL_COMPLAINTS);
   const [reviews, setReviews] = useState<Review[]>(INITIAL_REVIEWS);
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   // Sync to local storage on client & hydrate from MongoDB APIs
+  const fetchLiveBookings = async () => {
+    try {
+      const res = await fetch('/api/bookings');
+      const data = await res.json();
+      if (data.success && Array.isArray(data.bookings)) {
+        const mapped: Appointment[] = data.bookings.map((b: any) => ({
+          id: b._id || b.id || b.bookingReference,
+          appointmentNumber: b.bookingReference || b.bookingId || `RR-2026-${(b._id || '').slice(-4)}`,
+          salonId: b.salonId || 'salon-cp-1',
+          salonName: b.salonName || 'RohitRoyal Connaught Sanctuary',
+          salonAddress: b.salonAddress || '',
+          salonPhone: '+91 98100 23456',
+          userId: b.userId || 'guest-user',
+          customerName: b.customerName,
+          customerEmail: b.customerEmail,
+          customerPhone: b.customerPhone,
+          date: b.date || b.scheduledDate,
+          timeSlot: b.time || b.timeSlot,
+          services: Array.isArray(b.services) && b.services.length > 0 ? b.services : [{
+            serviceId: 'srv-std',
+            name: b.serviceName || 'Precision Styling',
+            price: b.price || b.totalAmount || 750,
+            durationMinutes: 45
+          }],
+          totalAmount: b.totalAmount || b.price || 750,
+          balanceDue: b.balanceDue || 0,
+          status: b.status || b.bookingStatus || 'PENDING',
+          paymentStatus: b.paymentStatus || 'PENDING',
+          paymentMethod: b.paymentMethod || 'PAY_AT_SALON',
+          stylist: b.stylist || b.assignedStaffName || b.assignedStaff || 'Rohit Sharma (Master Artisan)',
+          stylistName: b.stylist || b.assignedStaffName || b.assignedStaff || 'Rohit Sharma (Master Artisan)',
+          razorpayOrderId: b.razorpayOrderId,
+          razorpayPaymentId: b.razorpayPaymentId,
+          specialNotes: b.customerNotes || b.specialNotes || '',
+          isViewedByAdmin: b.isViewedByAdmin || false,
+          extendedMinutes: b.extendedMinutes || 0,
+          createdAt: b.createdAt || new Date().toISOString(),
+          updatedAt: b.updatedAt || new Date().toISOString()
+        }));
+        setAppointments(mapped);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('rr_appointments', JSON.stringify(mapped));
+        }
+      }
+    } catch (e) {
+      console.warn('Could not fetch live bookings from MongoDB:', e);
+    }
+  };
+
   useEffect(() => {
     const savedCustomer = localStorage.getItem('rr_customer_session');
     if (savedCustomer) {
@@ -91,7 +141,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     const savedAppointments = localStorage.getItem('rr_appointments');
     if (savedAppointments) {
-      try { setAppointments(JSON.parse(savedAppointments)); } catch(e){}
+      try {
+        const parsed = JSON.parse(savedAppointments);
+        if (Array.isArray(parsed)) {
+          // Exclude legacy mock items
+          const realAppointments = parsed.filter((a: any) => !a.id?.startsWith('apt-10') && a.appointmentNumber !== 'RR-2026-9011' && a.appointmentNumber !== 'RR-2026-9012');
+          setAppointments(realAppointments);
+        }
+      } catch(e){}
     }
     const savedComplaints = localStorage.getItem('rr_complaints');
     if (savedComplaints) {
@@ -107,49 +164,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Hydrate Live Bookings from MongoDB
-    const fetchLiveBookings = async () => {
-      try {
-        const res = await fetch('/api/bookings');
-        const data = await res.json();
-        if (data.success && Array.isArray(data.bookings) && data.bookings.length > 0) {
-          const mapped: Appointment[] = data.bookings.map((b: any) => ({
-            id: b._id || b.id || b.bookingReference,
-            appointmentNumber: b.bookingReference || b.bookingId || `RR-2026-${(b._id || '').slice(-4)}`,
-            salonId: b.salonId || 'salon-cp-1',
-            salonName: b.salonName || 'RohitRoyal Connaught Sanctuary',
-            salonAddress: b.salonAddress || '',
-            salonPhone: '+91 98100 23456',
-            userId: b.userId || 'guest-user',
-            customerName: b.customerName,
-            customerEmail: b.customerEmail,
-            customerPhone: b.customerPhone,
-            date: b.date || b.scheduledDate,
-            timeSlot: b.time || b.timeSlot,
-            services: Array.isArray(b.services) && b.services.length > 0 ? b.services : [{
-              serviceId: 'srv-std',
-              name: b.serviceName || 'Precision Styling',
-              price: b.price || b.totalAmount || 750,
-              durationMinutes: 45
-            }],
-            totalAmount: b.totalAmount || b.price || 750,
-            balanceDue: b.balanceDue || 0,
-            status: b.status || b.bookingStatus || 'PENDING',
-            paymentStatus: b.paymentStatus || 'PENDING',
-            paymentMethod: b.paymentMethod || 'PAY_AT_SALON',
-            stylist: b.stylist || b.assignedStaffName || b.assignedStaff || 'Rohit Sharma (Master Artisan)',
-            stylistName: b.stylist || b.assignedStaffName || b.assignedStaff || 'Rohit Sharma (Master Artisan)',
-            isViewedByAdmin: b.isViewedByAdmin || false,
-            extendedMinutes: b.extendedMinutes || 0,
-            createdAt: b.createdAt || new Date().toISOString(),
-            updatedAt: b.updatedAt || new Date().toISOString()
-          }));
-          setAppointments(mapped);
-          localStorage.setItem('rr_appointments', JSON.stringify(mapped));
-        }
-      } catch (e) {
-        console.warn('Could not fetch live bookings from MongoDB:', e);
-      }
-    };
+    fetchLiveBookings();
+
+    // Regular polling every 15 seconds to ensure sync across tabs and devices
+    const syncInterval = setInterval(() => {
+      fetchLiveBookings();
+    }, 15000);
 
     // Hydrate Live Notifications from MongoDB
     const fetchLiveNotifications = async () => {
@@ -204,6 +224,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {}
 
     return () => {
+      if (syncInterval) clearInterval(syncInterval);
       if (eventSource) eventSource.close();
     };
   }, []);
@@ -474,20 +495,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem('rr_appointments', JSON.stringify(newApts));
   };
 
-  const createAppointment = (data: Omit<Appointment, 'id' | 'appointmentNumber' | 'createdAt' | 'updatedAt'>) => {
-    const aptNumber = `RR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+  const createAppointment = (data: Omit<Appointment, 'id' | 'appointmentNumber' | 'createdAt' | 'updatedAt'> & { bookingReference?: string; tokenAmount?: number; balanceDue?: number }) => {
+    const aptNumber = data.bookingReference || `RR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const newApt: Appointment = {
       ...data,
       id: generateId('apt'),
       appointmentNumber: aptNumber,
       status: 'PENDING',
+      paymentStatus: data.paymentStatus || 'PENDING',
+      paymentMethod: data.paymentMethod || 'PAY_AT_SALON',
       isViewedByAdmin: false,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
-    saveAppointments([newApt, ...appointments]);
 
-    // Persist to MongoDB API
+    // Save to customer last booking ref in localStorage
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('rr_customer_last_booking_ref', aptNumber);
+    }
+
+    saveAppointments([newApt, ...appointments.filter(a => a.appointmentNumber !== aptNumber)]);
+
+    // Authoritative Single POST to MongoDB API
     fetch('/api/bookings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -498,6 +527,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         customerName: data.customerName,
         customerEmail: data.customerEmail,
         customerPhone: data.customerPhone,
+        salonId: data.salonId || 'salon-cp-1',
+        salonName: data.salonName || 'RohitRoyal Connaught Sanctuary',
+        salonAddress: data.salonAddress || '',
         date: data.date,
         time: data.timeSlot,
         scheduledDate: data.date,
@@ -506,19 +538,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         serviceName: data.services?.map(s => s.name).join(' + ') || 'Precision Styling',
         price: data.totalAmount,
         totalAmount: data.totalAmount,
+        tokenAmount: data.tokenAmount || 0,
+        balanceDue: data.balanceDue !== undefined ? data.balanceDue : (data.paymentStatus === 'PAID' ? 0 : data.totalAmount),
         paymentMethod: data.paymentMethod || 'PAY_AT_SALON',
-        paymentStatus: data.paymentStatus || 'UNPAID',
+        paymentStatus: data.paymentStatus || 'PENDING',
+        razorpayOrderId: data.razorpayOrderId || null,
+        razorpayPaymentId: data.razorpayPaymentId || null,
         status: 'PENDING',
+        bookingStatus: 'PENDING',
+        stylist: data.stylistName || data.stylist || 'Rohit Sharma (Master Artisan)',
         customerNotes: data.specialNotes || ''
       })
-    }).catch(err => console.warn('Could not sync booking to MongoDB:', err));
+    })
+    .then(async (res) => {
+      if (res.ok) {
+        // Trigger live re-sync to get authoritative database document
+        fetchLiveBookings();
+      }
+    })
+    .catch(err => console.warn('Could not sync booking to MongoDB:', err));
 
     // 1. Notify Customer
     addNotification({
       recipientId: data.userId,
       recipientRole: 'CUSTOMER',
-      title: 'Appointment Reserved',
-      message: `Your booking ${aptNumber} for ${data.salonName} is booked for ${data.date} at ${data.timeSlot}.`,
+      title: 'Appointment Request Submitted',
+      message: `Your booking request ${aptNumber} for ${data.salonName} is booked for ${data.date} at ${data.timeSlot} (Awaiting Confirmation).`,
       type: 'BOOKING',
       link: '/appointments'
     });
@@ -802,6 +847,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateService,
         deleteService,
         createAppointment,
+        refreshBookings: fetchLiveBookings,
         updateAppointmentStatus,
         extendAppointmentTime,
         markAppointmentViewed,

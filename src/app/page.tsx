@@ -368,26 +368,6 @@ export default function HomePage() {
         // Clear cart
         ritualCart.clearCart();
 
-        // Sync to MongoDB backend API
-        fetch('/api/bookings', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            customerName: name,
-            customerEmail: currentUser?.email || 'guest@rohitroyal.com',
-            customerPhone: phone,
-            serviceName: currentServiceName,
-            price: currentTotal,
-            date,
-            time,
-            stylist: 'Rohit Sharma (Master Artisan)',
-            paymentMethod: 'PAY_AT_SALON',
-            paymentStatus: 'PENDING',
-            status: 'PENDING',
-            customerNotes: notes || ''
-          })
-        }).catch(() => {});
-
         setIsBookingLoading(false);
         setBookingConfirmed(newApt);
         toast.success(
@@ -416,6 +396,7 @@ export default function HomePage() {
           servicesDescription: `${currentServiceName} (100% Online Payment)`,
           onSuccess: (paymentDetails) => {
             const newApt = createAppointment({
+              bookingReference: tempBookingRef,
               salonId: primarySalon.id,
               salonName: primarySalon.name,
               salonAddress: primarySalon.address,
@@ -438,25 +419,6 @@ export default function HomePage() {
             });
 
             ritualCart.clearCart();
-
-            fetch('/api/bookings', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                customerName: name,
-                customerEmail: currentUser?.email || 'guest@rohitroyal.com',
-                customerPhone: phone,
-                serviceName: currentServiceName,
-                price: currentTotal,
-                date,
-                time,
-                stylist: 'Rohit Sharma (Master Artisan)',
-                paymentMethod: 'ONLINE_RAZORPAY',
-                paymentStatus: 'PAID',
-                status: 'PENDING',
-                customerNotes: notes || ''
-              })
-            }).catch(() => {});
 
             setIsBookingLoading(false);
             setBookingConfirmed(newApt);

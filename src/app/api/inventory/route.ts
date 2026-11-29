@@ -200,18 +200,8 @@ export async function GET(req: NextRequest) {
 
     let items = await InventoryModel.find({}).sort({ updatedAt: -1, name: 1 }).lean();
 
-    // Check if items are missing or corrupted with NaN/undefined values from previous schema bug
-    const hasCorruptedData = items.length > 0 && items.some((i: any) => 
-      i.costPrice === undefined || i.sellingPrice === undefined || 
-      isNaN(Number(i.quantity ?? i.stockQuantity)) ||
-      (i.quantity === 0 && i.stockQuantity === undefined && i.costPrice === 0)
-    );
-
-    if (items.length === 0 || hasCorruptedData) {
-      // Clean up legacy corrupted documents and seed with accurate real data
-      if (hasCorruptedData) {
-        await InventoryModel.deleteMany({});
-      }
+    // Permanent persistence: Only seed initial catalogue when the collection is completely empty
+    if (items.length === 0) {
       for (const item of SEED_INVENTORY_ITEMS) {
         await InventoryModel.create(item);
       }
